@@ -237,6 +237,7 @@ var HalIns = {
         { k: 'tgl_mulai', l: 'Tanggal', f: function (r) { return '<span class="nowrap">' + tgl(r.tgl_mulai) + '</span>'; } },
         { k: 'pelaksana_nama', l: 'Pelaksana', f: function (r) { return esc(r.pelaksana_nama) + (r.status === 'DRAFT' && r.pelaksana_id === saya ? ' <span class="lencana">Saya</span>' : ''); } },
         { k: 'jumlah_terjawab', l: 'Progres', nilai: function (r) { return r.jumlah_item ? r.jumlah_terjawab / r.jumlah_item : 0; }, f: function (r) {
+          if (r.impor) return '<span class="lencana" data-tip="Diimpor dari rekap temuan audit eksternal">' + ikon('file-up', 'ik-s') + ' Impor audit</span>';
           if (!r.jumlah_item) return '<span class="redup kecil">Temuan bebas</span>';
           var p = Math.min(100, Math.round(r.jumlah_terjawab / r.jumlah_item * 100)); return '<div style="min-width:110px"><div class="kecil"><b>' + p + '%</b> <span class="redup">' + r.jumlah_terjawab + '/' + r.jumlah_item + '</span></div><div class="bar ' + (p === 100 ? 'b-laik' : '') + '"><i style="width:' + p + '%"></i></div></div>';
         } },
@@ -277,11 +278,12 @@ var HalIns = {
   state: function (id, d, t, lokal) {
     var S = Inspeksi._st[id];
     if (!S) {
-      S = Inspeksi._st[id] = { baru: true, id: id, jw: {}, kotor: {}, ver: {}, sedang: {}, galat: {}, mode: window.innerWidth < 768 ? 'fokus' : 'daftar', fi: {}, aktif: '', catatanBuka: {} };
+      var imp = /^\[IMPOR\]/.test((d.inspeksi || {}).catatan_umum || '');   // GI hasil impor rekap audit: tampilkan daftar, bukan fokus per item
+      S = Inspeksi._st[id] = { baru: true, id: id, jw: {}, kotor: {}, ver: {}, sedang: {}, galat: {}, mode: window.innerWidth < 768 && !imp ? 'fokus' : 'daftar', fi: {}, aktif: '', catatanBuka: {} };
       Object.keys(d.jawaban || {}).forEach(function (b) { (d.jawaban[b] || []).forEach(function (o) { S.jw[o.k] = o; }); });
       if (lokal && lokal.bag) Object.keys(lokal.bag).forEach(function (b) { var x = lokal.bag[b]; if (!x.kotor) return; S.kotor[b] = 1; S.ver[b] = 1; (x.j || []).forEach(function (o) { S.jw[o.k] = o; }); });
     }
-    S.d = d; S.t = t; S.it = {}; S.perB = {}; S.urutB = [];
+    S.d = d; S.t = t; S.it = {}; S.perB = {}; S.urutB = []; S.impor = /^\[IMPOR\]/.test((d.inspeksi || {}).catatan_umum || '');
     t.item.forEach(function (i) { S.it[i.k] = i; (S.perB[i.b] = S.perB[i.b] || []).push(i); });
     if (!S.baru) Object.keys(S.perB).forEach(function (b) { if (S.kotor[b]) return; S.perB[b].forEach(function (i) { delete S.jw[i.k]; }); (d.jawaban[b] || []).forEach(function (o) { S.jw[o.k] = o; }); });
     S.baru = false;
@@ -301,6 +303,8 @@ var HalIns = {
         '<div class="baris bungkus">' + HalIns.tombolAlur(d) + '</div></div>' +
         '<div class="ins-ringkas mt" data-ringkas></div></div></section>' +
       (x.status === 'DRAFT' && /\[Dikembalikan/.test(x.catatan_umum || '') ? '<div class="kotak kotak-peringatan mb">' + ikon('rotate-ccw') + '<div><b>Dikembalikan untuk diperbaiki.</b><br>' + esc((x.catatan_umum.match(/\[Dikembalikan[^\n]*/g) || []).slice(-1)[0] || '') + '</div></div>' : '') +
+      (S.impor ? '<div class="kotak kotak-info mb">' + ikon('file-up') + '<div><b>Diimpor dari rekap temuan audit eksternal.</b> Hanya item yang punya temuan yang terisi; item lain tertulis "Tidak ada temuan di rekap". ' +
+        'Skor kepatuhan tidak dihitung. Tindak lanjut tiap temuan ada di menu <a href="#/temuan">Temuan &amp; Tindak Lanjut</a>.</div></div>' : '') +
       (ro && x.status === 'DRAFT' ? '<div class="kotak kotak-info mb">' + ikon('lock') + '<div>Inspeksi ini diisi oleh ' + esc(x.pelaksana_nama) + '. Anda melihat dalam mode baca.</div></div>' : '') +
       '<div class="ins-tata"><aside class="ins-bagian" data-nav></aside><div data-konten></div></div>' +
       '<div class="ins-kaki" data-kaki></div>';
@@ -327,9 +331,9 @@ var HalIns = {
     var el = $('[data-ringkas]', S.ctx.el); if (!el) return;
     var tot = 0, n = 0, ok = 0, nok = 0, na = 0, nv = 0;
     Object.keys(S.it).forEach(function (k) { var i = S.it[k]; if (i.t === 'HEADER') return; var j = S.jw[k]; if (DINILAI[i.t]) tot++; if (DINILAI[i.t] && Inspeksi.dijawab(i, j)) n++; var c = Inspeksi.nilai(i, j); if (c === 'OK') ok++; if (c === 'NOK') nok++; if (c === 'NA') na++; if (c === 'NV') nv++; });
-    var skor = ok + nok ? Math.round(ok / (ok + nok) * 1000) / 10 : null, p = tot ? Math.round(n / tot * 100) : 0;
+    var skor = ok + nok && !S.impor ? Math.round(ok / (ok + nok) * 1000) / 10 : null, p = tot ? Math.round(n / tot * 100) : 0;
     var temuan = S.d.temuan.length;
-    el.innerHTML = (tot ? '<span>Terjawab <b>' + n + '/' + tot + '</b> (' + p + '%)</span>' : '') + '<span>Skor kepatuhan <b>' + (skor == null ? '–' : angka(skor) + '%') + '</b></span><span>Memenuhi <b>' + ok + '</b></span><span>Tidak memenuhi <b style="color:var(--brick)">' + nok + '</b></span><span>N/A <b>' + na + '</b></span><span>N/V <b>' + nv + '</b></span><span>Temuan <b>' + temuan + '</b></span>' +
+    el.innerHTML = (tot ? '<span>' + (S.impor ? 'Item bertemuan' : 'Terjawab') + ' <b>' + n + '/' + tot + '</b> (' + p + '%)</span>' : '') + '<span>Skor kepatuhan <b>' + (skor == null ? '–' : angka(skor) + '%') + '</b></span><span>Memenuhi <b>' + ok + '</b></span><span>Tidak memenuhi <b style="color:var(--brick)">' + nok + '</b></span><span>N/A <b>' + na + '</b></span><span>N/V <b>' + nv + '</b></span><span>Temuan <b>' + temuan + '</b></span>' +
       (tot ? '<div style="flex-basis:100%"><div class="bar b-tebal ' + (p === 100 ? 'b-laik' : '') + '"><i style="width:' + p + '%"></i></div></div>' : '');
   },
   gambarNav: function (S) {
@@ -400,8 +404,8 @@ var HalIns = {
     var opsi = Inspeksi.opsi(it);
     if (ro) {
       var teks = [j.a, j.v, j.t].filter(Boolean).join(' · ') || (c === 'NA' ? 'Tidak berlaku (N/A)' : c === 'NV' ? 'Tidak dapat diverifikasi (N/V)' : '');
-      h += '<div class="jawab">' + (teks ? '<b>' + esc(teks) + '</b>' : '<span class="redup">Belum dijawab</span>') + (c === 'NOK' ? ' ' + klas(j.kl) : c === 'OK' ? ' <span class="pil p-laik">Memenuhi</span>' : '') + '</div>';
-      if (j.u) h += '<div class="kecil mt-s"><b>Temuan:</b> ' + esc(j.u) + '</div>';
+      h += '<div class="jawab">' + (teks ? '<b>' + esc(teks) + '</b>' : '<span class="redup">' + (S.impor ? 'Tidak ada temuan di rekap' : 'Belum dijawab') + '</span>') + (c === 'NOK' ? ' ' + klas(j.kl) : c === 'OK' ? ' <span class="pil p-laik">Memenuhi</span>' : '') + '</div>';
+      if (j.u) h += '<div class="kecil mt-s" style="white-space:pre-line"><b>Temuan:</b> ' + esc(j.u) + '</div>';
       if (j.n) h += '<div class="kecil mt-s redup">Catatan: ' + esc(j.n) + '</div>';
       if (j.f && j.f.length) h += '<div class="foto-item">' + j.f.map(function (f, n) { return '<a href="#" class="bk" data-lihat-berkas="' + esc(f) + '">' + ikon('image', 'ik-s') + 'Foto ' + (n + 1) + '</a>'; }).join('') + '</div>';
       return h + '</div>';

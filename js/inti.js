@@ -2,7 +2,7 @@
  * Aturan: halaman tidak pernah memanggil fetch langsung, hanya Q() (baca) dan T() (tulis). */
 'use strict';
 var CFG = window.CONFIG || {};
-var VERSI = '1.0.0';
+var VERSI = '1.1.0';
 var ZONA = 'Asia/Jayapura';
 
 /* ======================= Utilitas ======================= */

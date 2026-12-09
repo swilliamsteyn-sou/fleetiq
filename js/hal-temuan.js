@@ -64,10 +64,11 @@ var Temuan = {
       var t = d.temuan, b = d.boleh;
       var foto = String(t.foto || '').split(',').filter(Boolean);
       var dl = [['Kapal', '<a href="#/kapal/' + encodeURIComponent(t.kapal_id) + '">' + esc(t.nama_kapal) + '</a>'], ['Sumber', esc(t.jenis_inspeksi ? LABEL.jenis_inspeksi[t.jenis_inspeksi] || t.jenis_inspeksi : LABEL.sumber[t.sumber] || t.sumber)],
-        ['Jenis', t.jenis_temuan === 'NC' ? 'Non-Conformity' : 'Defect'], ['Komponen', esc(t.komponen || '–')], ['Kondisi', esc(t.kondisi || '–')], ['PIC', esc(t.pic || '–')],
+        ['Jenis', t.jenis_temuan === 'NC' ? 'Non-Conformity' : 'Defect'], ['Komponen', esc(t.komponen || '–')], ['Kondisi', esc(t.kondisi || '–')], ['PIC', esc(t.pic || '–')]]
+        .concat(t.pemeriksa ? [['Pemeriksa', esc(t.pemeriksa)]] : []).concat(t.ref_asli ? [['Ref. rekap', '<span class="mono">' + esc(t.ref_asli) + '</span>']] : []).concat([
         ['Dicatat', tgl(String(t.dibuat_pada).slice(0, 10)) + (t.umur != null && t.terbuka ? ' <span class="redup kecil">(' + t.umur + ' hari)</span>' : '')],
         ['Batas waktu', t.batas_waktu ? tgl(t.batas_waktu) + (t.terbuka && t.sisa != null ? ' <b style="color:' + (t.sisa < 0 ? 'var(--brick)' : 'inherit') + '">(' + sisaTeks(t.sisa) + ')</b>' : '') : '–'],
-        ['Ditutup', t.ditutup_pada ? tglJam(t.ditutup_pada) : '–']];
+        ['Ditutup', t.ditutup_pada ? tglJam(t.ditutup_pada) : '–']]);
       var tl = d.tindak_lanjut;
       rec.setIsi('<div class="baris bungkus mb">' + klas(t.klasifikasi) + pil('temuan', t.status) + (t.lewat ? '<span class="pil p-tidak">' + ikon('clock', 'ik-s') + 'Lewat batas</span>' : '') + '<span class="redup kecil">' + esc(t.temuan_id) + '</span></div>' +
         '<p style="font-size:16px;color:var(--espresso);margin:0 0 14px;white-space:pre-wrap">' + esc(t.uraian) + '</p>' +
@@ -140,7 +141,7 @@ var Temuan = {
   dok: function (d) {
     var t = d.temuan;
     return { judul: 'Temuan ' + t.temuan_id, sub: t.nama_kapal, nama: t.temuan_id, meta: [['Klasifikasi', LABEL.klasifikasi[t.klasifikasi]], ['Status', LABEL.temuan[t.status] || t.status], ['Batas waktu', t.batas_waktu || '–']],
-      bagian: [{ judul: 'Rincian', kv: [['Uraian', t.uraian], ['Kapal', t.nama_kapal], ['Sumber', t.jenis_inspeksi || LABEL.sumber[t.sumber]], ['Komponen', t.komponen], ['Kondisi', t.kondisi], ['Penyebab', t.penyebab], ['Tindakan perbaikan', t.tindakan_perbaikan], ['Tindakan pencegahan', t.tindakan_pencegahan], ['Rekomendasi', t.rekomendasi], ['PIC', t.pic], ['Dicatat', String(t.dibuat_pada).slice(0, 10)], ['Ditutup', String(t.ditutup_pada || '').slice(0, 10)]] },
+      bagian: [{ judul: 'Rincian', kv: [['Uraian', t.uraian], ['Kapal', t.nama_kapal], ['Sumber', t.jenis_inspeksi || LABEL.sumber[t.sumber]], ['Komponen', t.komponen], ['Kondisi', t.kondisi], ['Penyebab', t.penyebab], ['Tindakan perbaikan', t.tindakan_perbaikan], ['Tindakan pencegahan', t.tindakan_pencegahan], ['Rekomendasi', t.rekomendasi], ['PIC', t.pic], ['Pemeriksa', t.pemeriksa || ''], ['Ref. rekap', t.ref_asli || ''], ['Dicatat', String(t.dibuat_pada).slice(0, 10)], ['Ditutup', String(t.ditutup_pada || '').slice(0, 10)]].filter(function (x) { return x[0] !== 'Pemeriksa' && x[0] !== 'Ref. rekap' || x[1]; }) },
         { judul: 'Tindak lanjut', tabel: { kepala: ['Tanggal', 'Oleh', 'Uraian', 'Status', 'Verifikasi'], baris: d.tindak_lanjut.map(function (x) { return [x.tanggal, x.oleh_nama, x.uraian, LABEL.temuan[x.status_sesudah] || x.status_sesudah, x.hasil_verifikasi ? x.hasil_verifikasi + (x.catatan_verifikasi ? ': ' + x.catatan_verifikasi : '') : '']; }) } }] };
   }
 };

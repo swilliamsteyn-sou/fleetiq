@@ -4,7 +4,7 @@
  *  - halaman (index.html / verif.html): tampil dari cache, diperbarui di latar (stale-while-revalidate);
  *  - js/config.js dan data/*.csv: jaringan dulu (agar URL backend & katalog selalu terbaru), cadangan cache saat offline. */
 'use strict';
-var VERSI = '1.0.0';
+var VERSI = '1.1.0';
 var CACHE = 'fleetiq-' + VERSI;
 var ASET = [
   './',
@@ -13,21 +13,21 @@ var ASET = [
   './manifest.json',
   './fonts/nunito-latin-wght-normal.woff2',
   './fonts/playfair-display-latin-wght-normal.woff2',
-  './css/app.css?v=1.0.0',
-  './js/config.js?v=1.0.0',
-  './js/ikon.js?v=1.0.0',
-  './js/inti.js?v=1.0.0',
-  './js/grafik.js?v=1.0.0',
-  './js/ekspor.js?v=1.0.0',
-  './js/hal-dashboard.js?v=1.0.0',
-  './js/hal-kapal.js?v=1.0.0',
-  './js/hal-sertifikat.js?v=1.0.0',
-  './js/hal-kru.js?v=1.0.0',
-  './js/hal-inspeksi.js?v=1.0.0',
-  './js/hal-temuan.js?v=1.0.0',
-  './js/hal-laporan.js?v=1.0.0',
-  './js/hal-admin.js?v=1.0.0',
-  './js/app.js?v=1.0.0',
+  './css/app.css?v=1.1.0',
+  './js/config.js?v=1.1.0',
+  './js/ikon.js?v=1.1.0',
+  './js/inti.js?v=1.1.0',
+  './js/grafik.js?v=1.1.0',
+  './js/ekspor.js?v=1.1.0',
+  './js/hal-dashboard.js?v=1.1.0',
+  './js/hal-kapal.js?v=1.1.0',
+  './js/hal-sertifikat.js?v=1.1.0',
+  './js/hal-kru.js?v=1.1.0',
+  './js/hal-inspeksi.js?v=1.1.0',
+  './js/hal-temuan.js?v=1.1.0',
+  './js/hal-laporan.js?v=1.1.0',
+  './js/hal-admin.js?v=1.1.0',
+  './js/app.js?v=1.1.0',
   './img/apple-touch-icon.png',
   './img/favicon-32.png',
   './img/favicon.svg',

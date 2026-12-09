@@ -47,7 +47,8 @@ var Master = {
     ['KAPAL', 'kapal_id.csv', 'Kapal (kode baku VSL-XXX)'], ['KATALOG_SERTIFIKAT_KAPAL', 'katalog_sertifikat_kapal.csv', 'Katalog sertifikat kapal'],
     ['KATALOG_SERTIFIKAT_KRU', 'katalog_sertifikat_kru.csv', 'Katalog sertifikat kru'], ['ITEM_CHECKLIST', 'checklist_item_master.csv', 'Item checklist KDK, SPM, VOTE, GI']],
   DATA: [['KAPAL_DETAIL', '1_kapal_detail.csv', 'Data kapal (detail)'], ['SERTIFIKAT_KAPAL', '2_sertifikat_kapal.csv', 'Sertifikat kapal'], ['KRU', '3_kru.csv', 'Kru'],
-    ['PENEMPATAN_KRU', '4_penempatan_kru.csv', 'Penempatan kru'], ['SERTIFIKAT_KRU', '5_sertifikat_kru.csv', 'Sertifikat kru'], ['BUKU_PELAUT', '6_buku_pelaut.csv', 'Buku pelaut'], ['PKL_KRU', 'pkl_kru.csv', 'PKL (opsional)']],
+    ['PENEMPATAN_KRU', '4_penempatan_kru.csv', 'Penempatan kru'], ['SERTIFIKAT_KRU', '5_sertifikat_kru.csv', 'Sertifikat kru'], ['BUKU_PELAUT', '6_buku_pelaut.csv', 'Buku pelaut'],
+    ['TEMUAN_AUDIT', '7_temuan_audit_gi.csv', 'Temuan audit eksternal (GI)'], ['PKL_KRU', 'pkl_kru.csv', 'PKL (opsional)']],
   awal: function () { return Sesi.boleh('KAPAL', 'lihat') ? 'kapal' : 'regional'; },
   /** Field formulir dari meta entitas (dipakai juga oleh tombol "Ubah data kapal"). */
   fields: function (d, id) {
@@ -91,19 +92,20 @@ var Master = {
   /* ---------- Impor ---------- */
   /** Kirim baris per potongan (400) agar tiap eksekusi GAS jauh di bawah 6 menit. */
   kirimPotongan: function (aksi, dasar, rows, dryRun, kemajuan) {
-    var P = 400, total = { tambah: 0, ubah: 0, lewati: 0, galat: [] }, i = 0;
+    var P = 400, total = { tambah: 0, ubah: 0, lewati: 0, galat: [], inspeksi: 0 }, i = 0;
     var satu = function () {
       if (i >= rows.length) return Promise.resolve(total);
       var pot = rows.slice(i, i + P), mulai = i;
       return T(aksi, Object.assign({}, dasar, { rows: pot, mulai: mulai, dryRun: dryRun }), { sesudah: [] }).then(function (r) {
-        total.tambah += r.tambah || 0; total.ubah += r.ubah || 0; total.lewati += r.lewati || 0; total.galat = total.galat.concat(r.galat || []).slice(0, 60);
+        total.tambah += r.tambah || 0; total.ubah += r.ubah || 0; total.lewati += r.lewati || 0; total.inspeksi += r.inspeksi || 0; total.galat = total.galat.concat(r.galat || []).slice(0, 60);
         i += P; if (kemajuan) kemajuan(Math.min(i, rows.length), rows.length); return satu();
       });
     };
     return satu();
   },
   teksHasil: function (r, dryRun) {
-    return (dryRun ? 'Pindai: ' : 'Hasil: ') + '<b>' + r.tambah + '</b> baru · <b>' + r.ubah + '</b> diperbarui · ' + r.lewati + ' sama/dilewati' + (r.galat.length ? ' · <span style="color:var(--brick)">' + r.galat.length + ' catatan</span>' : '');
+    return (dryRun ? 'Pindai: ' : 'Hasil: ') + '<b>' + r.tambah + '</b> baru · <b>' + r.ubah + '</b> diperbarui · ' + r.lewati + ' sama/dilewati' +
+      (r.inspeksi ? ' · <b>' + r.inspeksi + '</b> General Inspection (Arsip) ' + (dryRun ? 'akan dibuat' : 'dibuat') : '') + (r.galat.length ? ' · <span style="color:var(--brick)">' + r.galat.length + ' catatan</span>' : '');
   },
   impor: function (ctx) {
     var bolehKat = Sesi.boleh('MASTER', 'tambah'), st = ctx.st.impor = ctx.st.impor || { kat: {}, data: {} };
@@ -116,7 +118,7 @@ var Master = {
       '<section class="kartu"><div class="kartu-kepala"><h3>' + ikon('file-up') + 'Data migrasi (file lama)</h3></div><div class="kartu-isi">' +
         '<div class="kotak kotak-peringatan mb">' + ikon('lock') + '<div>Berkas CSV migrasi memuat data pribadi kru. Simpan hanya di komputer admin, <b>jangan</b> diunggah ke repositori GitHub.</div></div>' +
         '<form class="form" novalidate data-kirim="pindaiData">' + Form.satu({ k: 'jenis', l: 'Jenis data', t: 'pilih', w: 1, kosong: false, o: Master.DATA.map(function (x, i) { return [x[0], (i + 1) + '. ' + x[2] + ' — ' + x[1]]; }), def: st.jenis }) +
-        '<div class="fld penuh"><label>Berkas CSV</label><input type="file" accept=".csv,text/csv" data-csv class="in"><span class="bantu">Jalankan berurutan 1 → 7. Setiap baris dicocokkan berdasarkan kunci alami, jadi impor ulang (delta-sync sebelum go-live) tidak membuat data ganda.</span></div></form>' +
+        '<div class="fld penuh"><label>Berkas CSV</label><input type="file" accept=".csv,text/csv" data-csv class="in"><span class="bantu">Jalankan berurutan 1 → 6; nomor 7 (temuan audit) setelah katalog diimpor. Setiap baris dicocokkan berdasarkan kunci alami, jadi impor ulang (delta-sync sebelum go-live) tidak membuat data ganda.</span></div></form>' +
         '<div class="baris bungkus"><button class="tbl" data-aksi="pindaiData">' + ikon('search') + 'Pindai (dry-run)</button><button class="tbl tbl-utama" data-aksi="imporData">' + ikon('cloud-upload') + 'Impor</button></div>' +
         '<div data-hasil-data class="mt">' + (st.dataHtml || '') + '</div></div></section></div>';
     var A = ctx.aksi, jalan = false;
