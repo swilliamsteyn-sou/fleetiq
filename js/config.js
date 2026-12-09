@@ -1,0 +1,2 @@
+/* URL Web App Google Apps Script (berakhiran /exec). Jangan menaruh rahasia di berkas ini. */
+window.CONFIG = { GAS_URL: 'https://script.google.com/macros/s/AKfycbw0E7Z9U-I8sgGuYfkQbwI78ytCkU3PNxLYWdGXxONeyl4nywluaRVEDqHdIFDuO2PPoA/exec' };

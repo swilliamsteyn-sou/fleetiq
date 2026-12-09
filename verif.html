@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Verifikasi Dokumen · FLEETIQ</title>
+  <meta name="description" content="Periksa keaslian laporan inspeksi FLEETIQ dari kode QR.">
+  <meta name="theme-color" content="#56744A">
+  <meta name="robots" content="noindex">
+  <link rel="icon" href="./img/favicon.svg" type="image/svg+xml">
+  <link rel="manifest" href="./manifest.json">
+  <script src="./js/config.js?v=1.0.0"></script>
+  <style>
+    @font-face { font-family: 'Nunito'; src: url('./fonts/nunito-latin-wght-normal.woff2') format('woff2'); font-weight: 200 1000; font-display: swap; }
+    @font-face { font-family: 'Playfair Display'; src: url('./fonts/playfair-display-latin-wght-normal.woff2') format('woff2'); font-weight: 400 900; font-display: swap; }
+    :root { --parchment: #F7EDE0; --ivory: #FCF6EE; --sand: #E6D3C0; --sage: #56744A; --maroon: #6B2222; --taupe: #7A665B; --espresso: #3B2A24; --brick: #A63F3C; --laik: #3E7A30; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px 16px; background: var(--parchment); color: var(--espresso); font: 15px/1.55 Nunito, system-ui, sans-serif; }
+    main { width: min(520px, 100%); }
+    .merek { display: flex; align-items: center; gap: 10px; justify-content: center; margin-bottom: 18px; color: var(--maroon); }
+    .merek img { width: 40px; height: 40px; }
+    .merek b { font: 700 26px/1 'Playfair Display', Georgia, serif; letter-spacing: .02em; }
+    .kartu { background: var(--ivory); border: 1px solid var(--sand); border-radius: 16px; box-shadow: 0 2px 10px rgba(59, 42, 36, .07); padding: 26px 24px; }
+    h1 { font: 700 22px/1.25 'Playfair Display', Georgia, serif; margin: 0 0 6px; color: var(--maroon); }
+    p { margin: 0 0 14px; color: var(--taupe); }
+    .hasil { display: flex; gap: 14px; align-items: flex-start; padding: 16px; border-radius: 12px; margin-top: 6px; }
+    .hasil.asli { background: #E4EDDC; border: 1px solid #A9BE98; }
+    .hasil.palsu { background: #F6DEDC; border: 1px solid #E9888B; }
+    .hasil .tanda { flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-size: 22px; font-weight: 800; }
+    .asli .tanda { background: var(--laik); } .palsu .tanda { background: var(--brick); }
+    .hasil h2 { margin: 2px 0 8px; font-size: 17px; }
+    dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; margin: 0; font-size: 14px; }
+    dt { color: var(--taupe); } dd { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
+    form { display: flex; gap: 8px; margin-top: 18px; }
+    input { flex: 1; min-width: 0; height: 42px; border: 1px solid var(--sand); border-radius: 10px; padding: 0 12px; font: inherit; background: #fff; color: inherit; }
+    input:focus { outline: 2px solid var(--sage); outline-offset: 1px; }
+    button { height: 42px; padding: 0 16px; border: 0; border-radius: 10px; background: var(--sage); color: #fff; font: 700 14px Nunito, system-ui, sans-serif; cursor: pointer; }
+    button:disabled { opacity: .6; }
+    .memuat { display: flex; gap: 10px; align-items: center; color: var(--taupe); }
+    .putar { width: 18px; height: 18px; border: 2px solid var(--sand); border-top-color: var(--sage); border-radius: 50%; animation: putar .8s linear infinite; }
+    @keyframes putar { to { transform: rotate(360deg); } }
+    footer { text-align: center; margin-top: 16px; font-size: 12.5px; color: var(--taupe); }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="merek"><img src="./img/favicon.svg" alt=""><b>FLEETIQ</b></div>
+    <section class="kartu">
+      <h1>Verifikasi Dokumen</h1>
+      <p>Periksa keaslian laporan inspeksi yang dicetak dari FLEETIQ. Pindai kode QR di dokumen, atau ketik kodenya di bawah.</p>
+      <div id="hasil" aria-live="polite"></div>
+      <form id="f" novalidate>
+        <input id="kode" name="kode" placeholder="Kode verifikasi, mis. INS-KDK-2026-0001.ab12cd" autocomplete="off" autocapitalize="characters" aria-label="Kode verifikasi">
+        <button id="tbl" type="submit">Periksa</button>
+      </form>
+    </section>
+    <footer>Halaman publik — tidak memerlukan login dan tidak menampilkan isi laporan.</footer>
+  </main>
+  <script>
+  (function () {
+    'use strict';
+    var url = (window.CONFIG && window.CONFIG.GAS_URL) || '', hasil = document.getElementById('hasil'), inp = document.getElementById('kode'), tbl = document.getElementById('tbl');
+    function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+    function tgl(s) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(s || '')); if (!m) return s || '–'; var b = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember']; return +m[3] + ' ' + b[+m[2] - 1] + ' ' + m[1]; }
+    function tampil(h) { hasil.innerHTML = h; }
+    function cek(kode) {
+      kode = String(kode || '').trim();
+      if (!kode) { tampil(''); return; }
+      if (!url || /GANTI_DENGAN/.test(url)) { tampil('<div class="hasil palsu"><div class="tanda">!</div><div><h2>Layanan belum dikonfigurasi</h2><p style="margin:0">Alamat server belum diisi di js/config.js.</p></div></div>'); return; }
+      tbl.disabled = true; tampil('<div class="memuat"><span class="putar"></span>Memeriksa ke server…</div>');
+      fetch(url + (url.indexOf('?') < 0 ? '?' : '&') + 'verif=' + encodeURIComponent(kode), { redirect: 'follow' })
+        .then(function (r) { return r.json(); })
+        .then(function (res) {
+          var d = res && res.ok ? res.data : null;
+          if (d && d.asli) {
+            tampil('<div class="hasil asli"><div class="tanda">✓</div><div><h2>Dokumen asli</h2><dl>' +
+              '<dt>Nomor</dt><dd>' + esc(d.nomor) + '</dd><dt>Jenis</dt><dd>' + esc(d.jenis) + '</dd><dt>Kapal</dt><dd>' + esc(d.kapal) + '</dd>' +
+              '<dt>Tanggal</dt><dd>' + esc(tgl(d.tanggal)) + '</dd><dt>Status</dt><dd>' + esc(d.status) + '</dd></dl></div></div>');
+          } else if (d) {
+            tampil('<div class="hasil palsu"><div class="tanda">✗</div><div><h2>Kode tidak dikenali</h2><p style="margin:0">Dokumen dengan kode ini tidak terdaftar di FLEETIQ atau telah diubah. Hubungi penerbit dokumen untuk konfirmasi.</p></div></div>');
+          } else throw new Error((res && res.error && res.error.message) || 'Gagal memeriksa.');
+        })
+        .catch(function (e) { tampil('<div class="hasil palsu"><div class="tanda">!</div><div><h2>Tidak dapat memeriksa</h2><p style="margin:0">' + esc(e.message || 'Periksa koneksi internet, lalu coba lagi.') + '</p></div></div>'); })
+        .then(function () { tbl.disabled = false; });
+    }
+    document.getElementById('f').addEventListener('submit', function (e) {
+      e.preventDefault(); var k = inp.value.trim();
+      try { history.replaceState(null, '', location.pathname + (k ? '?k=' + encodeURIComponent(k) : '')); } catch (x) { }
+      cek(k);
+    });
+    var awal = new URLSearchParams(location.search).get('k') || '';
+    if (awal) { inp.value = awal; cek(awal); }
+    if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('./sw.js').catch(function () { });
+  })();
+  </script>
+</body>
+</html>

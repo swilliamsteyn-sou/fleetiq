@@ -1,0 +1,68 @@
+{
+  "name": "FLEETIQ — Fleet Integrated Quality & Intelligence",
+  "short_name": "FLEETIQ",
+  "description": "Pemantauan kelaiklautan armada ferry RO-RO: sertifikat, kru, inspeksi, temuan, dan laporan.",
+  "lang": "id",
+  "start_url": "./#/",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#F7EDE0",
+  "theme_color": "#56744A",
+  "categories": [
+    "business",
+    "productivity"
+  ],
+  "icons": [
+    {
+      "src": "./img/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./img/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./img/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Dashboard",
+      "url": "./#/dashboard",
+      "icons": [
+        {
+          "src": "./img/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Inspeksi",
+      "url": "./#/inspeksi",
+      "icons": [
+        {
+          "src": "./img/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Temuan",
+      "url": "./#/temuan",
+      "icons": [
+        {
+          "src": "./img/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    }
+  ]
+}

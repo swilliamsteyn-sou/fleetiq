@@ -1,0 +1,347 @@
+/* FLEETIQ — kerangka aplikasi: menu, header, login, boot tanpa menunggu, notifikasi, pencarian, PWA. */
+'use strict';
+var MENU_DEF = [
+  { id: 'dashboard', l: 'Dashboard', i: 'layout-dashboard', g: 1 }, { id: 'kapal', l: 'Kapal', i: 'ship', g: 1 }, { id: 'sertifikat', l: 'Sertifikat Kapal', i: 'badge-check', g: 1 },
+  { id: 'kru', l: 'Kru', i: 'users', g: 1 }, { id: 'buku-pelaut', l: 'Buku Pelaut', i: 'book-user', g: 1 }, { id: 'inspeksi', l: 'Inspeksi', i: 'clipboard-check', g: 1 },
+  { id: 'general-inspection', l: 'General Inspection', i: 'clipboard-list', g: 1 }, { id: 'temuan', l: 'Temuan & Tindak Lanjut', i: 'triangle-alert', g: 1 },
+  { id: 'inventaris', l: 'Inventaris', i: 'package', g: 2 }, { id: 'perawatan', l: 'Perawatan & Perbaikan', i: 'wrench', g: 2 }, { id: 'docking', l: 'Docking', i: 'anchor', g: 2 },
+  { id: 'operasional', l: 'Operasional & BBM', i: 'fuel', g: 2 },
+  { id: 'laporan', l: 'Laporan', i: 'chart-column', g: 3 }, { id: 'notifikasi', l: 'Notifikasi', i: 'bell', g: 3 }, { id: 'master', l: 'Master Data', i: 'database', g: 3 },
+  { id: 'pengguna', l: 'Pengguna', i: 'user-cog', g: 3 }, { id: 'audit', l: 'Audit Log', i: 'history', g: 3 }, { id: 'pengaturan', l: 'Pengaturan', i: 'settings', g: 3 }
+];
+var MENU_PETA = {}; MENU_DEF.forEach(function (m) { MENU_PETA[m.id] = m; });
+
+/* ======================= Shell ======================= */
+var Shell = {
+  terpasang: false,
+  gambar: function () {
+    var b = Sesi.boot, me = b.me;
+    $('#app').innerHTML =
+      '<div class="progres-atas" id="progres"></div>' +
+      '<header class="hdr">' +
+        '<a class="logo" href="#/' + Sesi.halamanAwal() + '" aria-label="FLEETIQ beranda"><b>FLEETIQ</b><small>Fleet Integrated Quality &amp; Intelligence</small></a>' +
+        '<div class="cari" id="cari">' + ikon('search') + '<input type="search" id="cariInput" placeholder="Cari kapal, kru, sertifikat, inspeksi, temuan…" autocomplete="off" aria-label="Pencarian global"><div class="cari-hasil sembunyi" id="cariHasil"></div></div>' +
+        '<div class="hdr-aksi">' +
+          '<button class="tbl tbl-hantu tbl-ikon sembunyi tbl-cari-m" data-aksi="cariMobile" aria-label="Cari">' + ikon('search') + '</button>' +
+          (Sesi.boleh('INSPEKSI', 'tambah') ? '<button class="tbl tbl-utama tbl-lebar" data-aksi="inspeksiBaru">' + ikon('clipboard-check') + 'Inspeksi Baru</button>' : '') +
+          '<button class="tbl tbl-lebar" data-aksi="tambah">' + ikon('plus') + 'Tambah</button>' +
+          (Sesi.punyaMenu('notifikasi') ? '<button class="lonceng" data-aksi="lonceng" aria-label="Notifikasi">' + ikon('bell', 'ik-l') + '<span class="titik sembunyi" id="titikNotif"></span></button>' : '') +
+          '<button class="profil" data-aksi="profil" aria-label="Menu akun"><span class="avatar">' + esc(inisial(me.nama)) + '</span><span class="teks"><b>' + esc(me.nama) + '</b><small>' + esc(me.peran_nama || me.peran) + '</small></span>' + ikon('chevron-down', 'ik-s') + '</button>' +
+        '</div>' +
+      '</header>' +
+      '<div id="pitaJaringan"></div>' +
+      '<div class="tata"><aside class="sisi" id="sisi" aria-label="Menu utama"></aside>' +
+        '<div class="utama"><main id="isi" tabindex="-1"></main>' +
+        '<footer class="kaki"><span id="jamKaki"></span><a href="#" data-aksi="bantuan">' + ikon('circle-help', 'ik-s') + ' Bantuan</a></footer></div></div>' +
+      '<nav class="bawah" id="bawah" aria-label="Navigasi bawah"></nav>' +
+      '<div class="toasts" id="toasts" aria-live="polite"></div>';
+    Muat.el = $('#progres');
+    this.gambarMenu();
+    if (localStorage.getItem('fiq_ciut') === '1') document.body.classList.add('ciut');
+    if (!this.terpasang) {
+      this.terpasang = true;
+      delegasi(document.body, function () { return Router.ctx && Router.ctx.el.isConnected ? Object.assign({}, Shell.aksi, Router.ctx.aksi) : Shell.aksi; });
+      Berkas.pasang(document.body);
+      window.addEventListener('hashchange', function () { $$('.menu-tarik').forEach(function (m) { m.remove(); }); if (Laci.tumpuk.length) { Router.tertunda = false; Laci.tutupSemua(); } Router.tampilkan(); });
+      Cari.pasang(); this.niatPrefetch();
+      window.addEventListener('online', function () { API.putus = false; Shell.statusJaringan(); window.Inspeksi_sinkron && window.Inspeksi_sinkron(); });
+      window.addEventListener('offline', function () { Shell.statusJaringan(); });
+    } else Cari.pasang();
+    this.jam(); clearInterval(this._jam); this._jam = setInterval(this.jam, 30000);
+    this.perbaruiLonceng(b.notif_belum || 0);
+    this.statusJaringan();
+  },
+  gambarMenu: function () {
+    var menu = Sesi.boot.menu, h = '<nav>', g = 0;
+    MENU_DEF.forEach(function (m) {
+      if (menu.indexOf(m.id) < 0) return;
+      if (m.g !== g) { if (g) h += '<div class="pemisah"></div>'; if (m.g === 2) h += '<div class="grup-label">Fase 2</div>'; g = m.g; }
+      h += '<a class="menu" href="#/' + m.id + '" data-menu="' + m.id + '" title="' + esc(m.l) + '">' + ikon(m.i) + '<span class="lbl">' + esc(m.l) + '</span>' + (m.g === 2 ? '<span class="fase2">F2</span>' : '') + '</a>';
+    });
+    h += '</nav><button class="ciutkan" data-aksi="ciutkan">' + ikon('chevrons-left') + '<span class="lbl">Ciutkan</span></button>';
+    $('#sisi').innerHTML = h;
+    var bawah = ['dashboard', 'kapal', 'inspeksi', 'temuan'].filter(function (id) { return menu.indexOf(id) >= 0; });
+    $('#bawah').innerHTML = bawah.map(function (id) { var m = MENU_PETA[id]; return '<a href="#/' + id + '" data-menu="' + id + '">' + ikon(m.i) + '<span>' + esc(id === 'temuan' ? 'Temuan' : m.l) + '</span></a>'; }).join('') +
+      '<button data-aksi="lainnya">' + ikon('ellipsis') + '<span>Lainnya</span></button>';
+    if (Router.ctx) this.tandaiMenu(Router.ctx.id);
+  },
+  tandaiMenu: function (id) { $$('[data-menu]').forEach(function (a) { a.classList.toggle('aktif', a.getAttribute('data-menu') === id); a.toggleAttribute('aria-current', a.getAttribute('data-menu') === id); }); },
+  jam: function () { var el = $('#jamKaki'); if (el) el.textContent = 'Laik laut hari ini, selamat sampai tujuan. • ' + tanggalPanjangWIT() + ' • ' + jamWIT() + ' WIT • FLEETIQ v' + VERSI; },
+  perbaruiLonceng: function (n) { var t = $('#titikNotif'); if (!t) return; t.textContent = n > 99 ? '99+' : n; t.classList.toggle('sembunyi', !n); },
+  statusJaringan: function () {
+    var el = $('#pitaJaringan'); if (!el) return;
+    var off = navigator.onLine === false || API.putus;
+    el.innerHTML = off ? '<div class="pita-offline">' + ikon('cloud-off') + 'Offline — data yang tampil dari cache. Isian inspeksi tetap tersimpan di perangkat.</div>' : '';
+  },
+  niatPrefetch: function () {
+    var niat = {};
+    ['mouseover', 'touchstart', 'focusin'].forEach(function (ev) {
+      document.addEventListener(ev, function (e) {
+        var a = e.target.closest && e.target.closest('a[href^="#/"]'); if (!a || !Sesi.boot) return;
+        var h = a.getAttribute('href').slice(2), bag = h.split('?'), parts = bag[0].split('/'), id = parts[0], d = Hal[id];
+        if (!d || !d.muat || Date.now() - (niat[h] || 0) < 30000) return;
+        var q = {}; new URLSearchParams(bag[1] || '').forEach(function (v, k) { q[k] = v; });
+        niat[h] = Date.now(); try { Data.prefetch(d.muat(q, parts.slice(1)), true); } catch (x) { }
+      }, { passive: true });
+    });
+  },
+  menuLainnya: function () {
+    var menu = Sesi.boot.menu;
+    var rec = Laci.buka({ judul: 'Menu', isi: '<div class="grid g2 m2">' + MENU_DEF.filter(function (m) { return menu.indexOf(m.id) >= 0; }).map(function (m) {
+      return '<a class="kartu kartu-isi baris" href="#/' + m.id + '" data-aksi="tutupNav" style="color:var(--cocoa);text-decoration:none">' + ikon(m.i) + '<span class="tebal">' + esc(m.l) + '</span></a>';
+    }).join('') + '</div>', aksi: { tutupNav: function (el) { rec.tutup(); location.hash = el.getAttribute('href'); } } });
+  },
+  aksi: {
+    ciutkan: function () { document.body.classList.toggle('ciut'); localStorage.setItem('fiq_ciut', document.body.classList.contains('ciut') ? '1' : '0'); },
+    lainnya: function () { Shell.menuLainnya(); },
+    inspeksiBaru: function () { if (window.Inspeksi) Inspeksi.modalBaru(); },
+    tambah: function (el) {
+      var it = [];
+      if (Sesi.boleh('INSPEKSI', 'tambah')) it.push({ t: 'Inspeksi baru', ikon: 'clipboard-check', fn: function () { Inspeksi.modalBaru(); } });
+      if (Sesi.boleh('SERTIFIKAT', 'tambah')) it.push({ t: 'Sertifikat kapal', ikon: 'badge-check', fn: function () { Sertifikat.form(); } });
+      if (Sesi.boleh('KRU', 'tambah')) it.push({ t: 'Kru', ikon: 'users', fn: function () { Kru.formKru(); } });
+      if (Sesi.boleh('BUKU_PELAUT', 'tambah')) it.push({ t: 'Buku pelaut', ikon: 'book-user', fn: function () { Buku.form(); } });
+      if (Sesi.boleh('TEMUAN', 'tambah')) it.push({ t: 'Temuan / laporan kerusakan', ikon: 'triangle-alert', fn: function () { Temuan.form(); } });
+      if (Sesi.boleh('KAPAL', 'tambah')) it.push({ t: 'Kapal', ikon: 'ship', fn: function () { Kapal.formData(); } });
+      if (!it.length) it.push({ t: 'Tidak ada aksi tambah untuk peran Anda', fn: function () { } });
+      menuTarik(el, it);
+    },
+    profil: function (el) {
+      menuTarik(el, [
+        { t: Sesi.boot.me.nama + ' (' + Sesi.boot.me.username + ')', ikon: 'user', fn: function () { } }, '-',
+        { t: 'Akun saya', ikon: 'user-cog', fn: function () { Router.pergi('#/akun'); } },
+        { t: 'Ganti kata sandi', ikon: 'key-round', fn: function () { Layar.modalGantiSandi(); } }].concat(PWA.prompt ? [{ t: 'Pasang aplikasi di perangkat', ikon: 'download', fn: function () { PWA.pasang(); } }] : []).concat([
+        { t: 'Segarkan data', ikon: 'refresh-cw', fn: function () { Data.hapusSemua(); Router.tampilkan(); Toast.info('Data dimuat ulang dari server.'); } },
+        '-', { t: 'Keluar', ikon: 'log-out', bahaya: true, fn: function () { Layar.keluar(); } }
+      ]));
+    },
+    lonceng: function (el) { Notif.panel(el); },
+    cariMobile: function () { var c = $('#cari'); c.classList.add('buka'); $('#cariInput').focus(); },
+    bantuan: function () {
+      Laci.buka({ judul: 'Bantuan FLEETIQ', isi:
+        '<p><b>Navigasi cepat.</b> Menu yang pernah dibuka tampil seketika dari cache dan diperbarui diam-diam di latar. Arahkan kursor ke menu untuk memuat lebih dulu.</p>' +
+        '<p><b>Status kelaiklautan</b> dihitung otomatis dari Matriks Kelaiklautan (Pengaturan). Buka profil kapal → "Mengapa status ini?" untuk melihat pemicunya.</p>' +
+        '<p><b>Inspeksi di lapangan.</b> Isian tersimpan di perangkat setiap kali Anda memilih jawaban, termasuk saat tanpa sinyal, lalu terkirim otomatis saat online.</p>' +
+        '<p><b>Ekspor.</b> Setiap laporan dapat diunduh sebagai PDF (cetak), Excel, Word, CSV, atau teks WhatsApp.</p>' +
+        '<p class="redup kecil">Versi aplikasi ' + VERSI + (API.versiServer ? ' · server ' + esc(API.versiServer) : '') + (API.lastMs ? ' · respons terakhir ' + API.lastMs + ' ms' : '') + '</p>' });
+    }
+  }
+};
+
+/* ======================= Pencarian global ======================= */
+var Cari = {
+  pasang: function () {
+    var inp = $('#cariInput'), hasil = $('#cariHasil'), self = this; if (!inp) return;
+    var cari = debounce(function () {
+      var q = inp.value.trim(); if (q.length < 2) { hasil.classList.add('sembunyi'); return; }
+      Q('cari.global', { q: q }, { ttl: 60000 }).then(function (d) { if (inp.value.trim() !== q) return; self.gambar(d, q); }).catch(function (e) { hasil.innerHTML = '<div class="kotak kotak-galat">' + esc(e.message) + '</div>'; hasil.classList.remove('sembunyi'); });
+    }, 250);
+    inp.addEventListener('input', cari);
+    inp.addEventListener('keydown', function (e) {
+      var a = $$('a', hasil), i = a.indexOf($('a.aktif', hasil));
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (!a.length) return; if (i >= 0) a[i].classList.remove('aktif'); i = e.key === 'ArrowDown' ? (i + 1) % a.length : (i - 1 + a.length) % a.length; a[i].classList.add('aktif'); a[i].scrollIntoView({ block: 'nearest' }); }
+      else if (e.key === 'Enter' && i >= 0) { e.preventDefault(); a[i].click(); }
+      else if (e.key === 'Escape') { self.tutup(); inp.blur(); }
+    });
+    hasil.addEventListener('click', function (e) { if (e.target.closest('a')) self.tutup(); });
+    document.addEventListener('click', function (e) { if (!e.target.closest('#cari') && !e.target.closest('[data-aksi=cariMobile]')) self.tutup(); });
+  },
+  tutup: function () { var h = $('#cariHasil'); if (h) h.classList.add('sembunyi'); var c = $('#cari'); if (c) c.classList.remove('buka'); },
+  href: function (j, it) {
+    return { kapal: '#/kapal/' + encodeURIComponent(it.id), kru: '#/kru?buka=' + encodeURIComponent(it.id), sertifikat: '#/sertifikat?buka=' + encodeURIComponent(it.id), buku: '#/buku-pelaut?q=' + encodeURIComponent(it.t),
+      inspeksi: (it.jenis === 'GI' ? '#/general-inspection/' : '#/inspeksi/') + encodeURIComponent(it.id), temuan: '#/temuan?buka=' + encodeURIComponent(it.id) }[j] || '#/';
+  },
+  gambar: function (d, q) {
+    var h = $('#cariHasil'), self = this;
+    h.innerHTML = d.grup.length ? d.grup.map(function (g) { return '<h4>' + esc(g.judul) + '</h4>' + g.item.map(function (it) { return '<a href="' + self.href(g.jenis, it) + '">' + esc(it.t) + '<small>' + esc(it.s || '') + '</small></a>'; }).join(''); }).join('')
+      : '<div class="kosong" style="padding:18px">Tidak ada hasil untuk “' + esc(q) + '”.</div>';
+    h.classList.remove('sembunyi');
+  }
+};
+
+/* ======================= Notifikasi (lonceng + polling adaptif) ======================= */
+var Notif = {
+  aktifTerakhir: Date.now(), t: null,
+  mulai: function () {
+    var self = this; ['click', 'keydown', 'touchstart'].forEach(function (ev) { document.addEventListener(ev, function () { self.aktifTerakhir = Date.now(); }, { passive: true }); });
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) self.cek(); });
+    this.jadwal();
+  },
+  jadwal: function () { var self = this; clearTimeout(this.t); this.t = setTimeout(function () { self.cek(); self.jadwal(); }, Date.now() - this.aktifTerakhir > 120000 ? 180000 : 60000); },
+  cek: function () {
+    if (document.hidden || !Sesi.boot || !Sesi.punyaMenu('notifikasi')) return;
+    Q('notif.list', { per: 8, halaman: 1 }, { ttl: 50000 }).then(function (d) { if (d) Shell.perbaruiLonceng(d.belum); }).catch(function () { });
+  },
+  panel: function (el) {
+    $$('.menu-tarik').forEach(function (m) { m.remove(); });
+    var m = document.createElement('div'); m.className = 'menu-tarik'; m.style.width = 'min(380px, calc(100vw - 16px))';
+    m.innerHTML = '<div class="baris-antara" style="padding:8px 10px"><b>Notifikasi</b><span class="redup kecil">memuat…</span></div>';
+    document.body.appendChild(m);
+    var r = el.getBoundingClientRect(); m.style.top = (window.scrollY + r.bottom + 6) + 'px'; m.style.left = Math.max(8, Math.min(r.right - m.offsetWidth, window.innerWidth - m.offsetWidth - 8)) + 'px';
+    setTimeout(function () { document.addEventListener('click', function tutup(e) { if (!m.contains(e.target)) { m.remove(); document.removeEventListener('click', tutup); } }); }, 0);
+    Q('notif.list', { per: 8, halaman: 1 }, { ttl: 50000 }).then(function (d) {
+      Shell.perbaruiLonceng(d.belum);
+      m.innerHTML = '<div class="baris-antara" style="padding:8px 10px"><b>Notifikasi</b>' + (d.belum ? '<button class="tbl tbl-kecil tbl-hantu" data-baca>Tandai dibaca</button>' : '') + '</div>' +
+        (d.rows.length ? d.rows.map(function (n) { return '<a href="' + Notif.href(n) + '" style="align-items:flex-start' + (n.belum ? ';background:#fbf1e6' : '') + '">' + ikon(n.tingkat === 'KRITIS' || n.tingkat === 'BAHAYA' ? 'circle-alert' : 'bell') + '<span><b style="display:block;font-weight:700">' + esc(n.judul) + '</b><small class="redup">' + esc(n.nama_kapal || '') + ' · ' + tglJam(n.dibuat_pada) + '</small></span></a>'; }).join('')
+          : '<div class="kosong" style="padding:20px">Belum ada notifikasi.</div>') +
+        '<hr><a href="#/notifikasi">' + ikon('arrow-right') + 'Lihat semua notifikasi</a>';
+      var b = m.querySelector('[data-baca]'); if (b) b.onclick = function () { Notif.tandaiBaca(); m.remove(); };
+      m.addEventListener('click', function (e) { if (e.target.closest('a')) m.remove(); });
+    }).catch(function (e) { m.innerHTML = '<div class="kotak kotak-galat">' + esc(e.message) + '</div>'; });
+  },
+  href: function (n) {
+    if (n.jenis === 'TEMUAN') return '#/temuan?buka=' + encodeURIComponent(n.ref_id);
+    if (n.jenis === 'SERTIFIKAT_KAPAL') return '#/sertifikat?buka=' + encodeURIComponent(n.ref_id);
+    if (n.jenis === 'DOKUMEN_KRU') return '#/kru' + (n.kapal_id ? '?kapal=' + encodeURIComponent(n.kapal_id) : '');
+    if (n.kapal_id) return '#/kapal/' + encodeURIComponent(n.kapal_id);
+    return '#/notifikasi';
+  },
+  tandaiBaca: function () { return T('notif.tandaiBaca', {}).then(function () { Shell.perbaruiLonceng(0); Object.keys(Data.c).forEach(function (k) { if (k.indexOf('notif.list') === 0) delete Data.c[k]; }); if (Router.ctx && Router.ctx.id === 'notifikasi') Router.ctx.muatUlang(); }).catch(Toast.galat.bind(Toast)); }
+};
+
+/* ======================= Layar masuk & sandi ======================= */
+var ILUSTRASI_KAPAL = '<svg viewBox="0 0 540 300" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color:#F7EDE0">' +
+  '<path d="M140 40c30-14 60-14 90 0M310 40c30-14 60-14 90 0" opacity=".55"/><path d="M255 36c4-8 26-8 30 0s-26 8-30 0z" opacity=".55"/>' +
+  '<path d="M238 98h40l6-26h-52z"/><path d="M160 140l20-36h182l22 36"/><path d="M110 184l26-44h272l34 44"/><path d="M70 184h400l-26 58H96z"/><path d="M86 214h368" opacity=".6"/>' +
+  '<g opacity=".9">' + [0, 1, 2, 3, 4, 5].map(function (i) { return '<rect x="' + (196 + i * 26) + '" y="116" width="18" height="10" rx="3"/>'; }).join('') + '</g>' +
+  '<g>' + [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(function (i) { return '<circle cx="' + (150 + i * 24) + '" cy="162" r="4"/>'; }).join('') + '</g>' +
+  '<path d="M390 196v18M382 204h16M384 212c4 4 8 4 12 0"/>' +
+  '<path d="M20 238c26-14 46-14 72 0s46 14 72 0 46-14 72 0 46 14 72 0 46-14 72 0 46 14 72 0 46-14 72 0"/>' +
+  '<path d="M60 262c26-12 46-12 72 0s46 12 72 0 46-12 72 0 46 12 72 0 46-12 72 0" opacity=".7"/><path d="M110 284c26-10 46-10 72 0s46 10 72 0 46-10 72 0 46 10 72 0" opacity=".45"/></svg>';
+
+var Layar = {
+  awal: function () { $('#app').innerHTML = '<div class="layar-awal"><div><b>FLEETIQ</b><span class="redup">Menyiapkan armada…</span><span class="ornamen-kecil"></span></div></div>'; },
+  masuk: function (pesan) {
+    Notif.t && clearTimeout(Notif.t);
+    document.title = 'Masuk · FLEETIQ';
+    $('#app').innerHTML = '<div class="masuk">' +
+      '<section class="masuk-kiri"><div class="merek">' + ikon('ship-wheel') + '<b>FLEETIQ</b></div><p>Fleet Integrated Quality &amp; Intelligence</p>' +
+      '<div class="ilustrasi">' + ILUSTRASI_KAPAL + '</div><div class="kaki-m"><span>Sistem Manajemen Kelaiklautan Armada Ferry RO-RO</span><span>FLEETIQ v' + VERSI + '</span></div></section>' +
+      '<section class="masuk-kanan"><form class="kartu masuk-kartu" id="formMasuk" novalidate>' +
+        '<h1>Masuk ke FLEETIQ</h1><p class="redup">Gunakan akun yang diberikan Super Admin</p><div class="ornamen">' + ikon('anchor') + '</div>' +
+        '<div class="kolom gap-l">' +
+          '<div class="fld" data-fld="username"><label for="u">Nama pengguna</label><div class="in-ikon">' + ikon('user') + '<input id="u" name="username" autocomplete="username" autocapitalize="none" placeholder="Masukkan nama pengguna" required></div><span class="galat"></span></div>' +
+          '<div class="fld" data-fld="sandi"><label for="s">Kata sandi</label><div class="in-ikon sandi-wadah">' + ikon('lock') + '<input id="s" name="sandi" type="password" autocomplete="current-password" placeholder="Masukkan kata sandi" required><button type="button" class="tbl tbl-hantu tbl-kecil tbl-ikon" id="lihatSandi" aria-label="Tampilkan sandi">' + ikon('eye') + '</button></div><span class="galat"></span></div>' +
+          '<label class="cek"><input type="checkbox" id="ingat" checked> Ingat perangkat ini</label>' +
+          '<button class="tbl tbl-utama lebar-penuh" style="height:46px" id="tblMasuk">Masuk ' + ikon('arrow-right') + '</button>' +
+          '<div id="pesanMasuk">' + (pesan ? '<div class="kotak kotak-info">' + ikon('info') + '<span>' + esc(pesan) + '</span></div>' : '') + '</div>' +
+        '</div></form></section></div><div class="toasts" id="toasts"></div>';
+    API.hangatkan('masuk');
+    var f = $('#formMasuk');
+    $('#lihatSandi').onclick = function () { var s = $('#s'); s.type = s.type === 'password' ? 'text' : 'password'; this.innerHTML = ikon(s.type === 'password' ? 'eye' : 'eye-off'); };
+    setTimeout(function () { $('#u').focus(); }, 50);
+    f.onsubmit = function (e) {
+      e.preventDefault(); if (!Form.cekWajib(f)) return;
+      var d = Form.baca(f), ingat = $('#ingat').checked, btn = $('#tblMasuk'), pesanEl = $('#pesanMasuk');
+      pesanEl.innerHTML = '';
+      sibuk(btn, Layar.prosesMasuk(d.username, d.sandi, ingat)).catch(function (er) {
+        pesanEl.innerHTML = '<div class="kotak kotak-galat">' + ikon('circle-alert') + '<span>' + esc(er.message) + '</span></div>';
+        $('#s').select();
+      });
+    };
+  },
+  muatAwal: function () { var r = Router.parse(), d = Hal[r.id || 'dashboard'] || Hal.dashboard; try { return d && d.muat ? d.muat(r.q, r.param) : []; } catch (e) { return []; } },
+  prosesMasuk: function (u, s, ingat) {
+    Data.hapusSemua(); Sesi.token = '';
+    return T('auth.login', { username: u, sandi: s }, { lengkap: true, sesudah: [['auth.boot', {}]].concat(this.muatAwal()).slice(0, 6) }).then(function (res) {
+      Sesi.simpan(res.data.token, res.data.me, ingat);
+      if (res.data.wajib_ganti_sandi) { Layar.gantiSandi(true, s); return; }
+      var boot = res.sesudah && res.sesudah[0];
+      if (!boot || !boot.ok) return Q('auth.boot', {}, { paksa: true }).then(function (b) { Sesi.terapkanBoot(b); mulaiAplikasi(); });
+      Sesi.terapkanBoot(boot.data); mulaiAplikasi();
+    });
+  },
+  gantiSandi: function (wajib, sandiLama) {
+    document.title = 'Ganti kata sandi · FLEETIQ';
+    $('#app').innerHTML = '<div class="masuk"><section class="masuk-kiri"><div class="merek">' + ikon('ship-wheel') + '<b>FLEETIQ</b></div><p>Keamanan akun</p><div class="ilustrasi">' + ILUSTRASI_KAPAL + '</div><div class="kaki-m"><span>Sandi minimal 8 karakter, berisi huruf dan angka.</span><span>FLEETIQ v' + VERSI + '</span></div></section>' +
+      '<section class="masuk-kanan"><form class="kartu masuk-kartu" id="formSandi" novalidate><h1>Buat kata sandi baru</h1><p class="redup">' + (wajib ? 'Demi keamanan, ganti kata sandi sementara Anda sebelum melanjutkan.' : 'Ganti kata sandi akun Anda.') + '</p><div class="ornamen">' + ikon('key-round') + '</div>' +
+      '<div class="kolom gap-l">' + (sandiLama ? '<input type="hidden" name="lama" value="' + esc(sandiLama) + '">' : Form.satu({ k: 'lama', l: 'Kata sandi saat ini', t: 'sandi', w: 1, atr: ' autocomplete="current-password"' })) +
+      Form.satu({ k: 'baru', l: 'Kata sandi baru', t: 'sandi', w: 1, b: 'Minimal 8 karakter, kombinasi huruf dan angka.', atr: ' autocomplete="new-password"' }) +
+      Form.satu({ k: 'ulang', l: 'Ulangi kata sandi baru', t: 'sandi', w: 1, atr: ' autocomplete="new-password"' }) +
+      '<button class="tbl tbl-utama lebar-penuh" style="height:46px" id="tblSandi">Simpan &amp; lanjutkan ' + ikon('arrow-right') + '</button>' +
+      '<button type="button" class="tbl tbl-hantu" id="tblBatalSandi">' + ikon('log-out') + 'Keluar</button><div id="pesanSandi"></div></div></form></section></div><div class="toasts" id="toasts"></div>';
+    var f = $('#formSandi');
+    $('#tblBatalSandi').onclick = function () { Layar.keluar(); };
+    f.onsubmit = function (e) {
+      e.preventDefault(); if (!Form.cekWajib(f)) return;
+      var d = Form.baca(f);
+      if (d.baru !== d.ulang) return Form.galat(f, { fields: { ulang: 'Tidak sama dengan sandi baru.' } });
+      if (d.baru.length < 8 || !/\d/.test(d.baru) || !/[A-Za-z]/.test(d.baru)) return Form.galat(f, { fields: { baru: 'Minimal 8 karakter, berisi huruf dan angka.' } });
+      sibuk($('#tblSandi'), T('auth.gantiSandi', { lama: d.lama, baru: d.baru }, { lengkap: true, sesudah: [['auth.boot', {}]].concat(Layar.muatAwal()).slice(0, 6) })).then(function (res) {
+        if (res.data && res.data.token) Sesi.simpanToken(res.data.token);
+        var boot = res.sesudah && res.sesudah[0];
+        Toast.ok('Kata sandi diperbarui.');
+        if (boot && boot.ok) { Sesi.terapkanBoot(boot.data); mulaiAplikasi(); }
+        else Q('auth.boot', {}, { paksa: true }).then(function (b) { Sesi.terapkanBoot(b); mulaiAplikasi(); });
+      }).catch(function (er) { if (!Form.galat(f, er)) $('#pesanSandi').innerHTML = '<div class="kotak kotak-galat">' + ikon('circle-alert') + '<span>' + esc(er.message) + '</span></div>'; });
+    };
+  },
+  modalGantiSandi: function () {
+    var rec = Laci.buka({ judul: 'Ganti kata sandi', isi: '<form id="fSandi" data-kirim="simpan" novalidate>' + Form.html([{ k: 'lama', l: 'Kata sandi saat ini', t: 'sandi', w: 1, penuh: 1 }, { k: 'baru', l: 'Kata sandi baru', t: 'sandi', w: 1, b: 'Minimal 8 karakter, huruf dan angka.' }, { k: 'ulang', l: 'Ulangi sandi baru', t: 'sandi', w: 1 }]) + '</form>',
+      kaki: '<button class="tbl" data-aksi="tutup">Batal</button><button class="tbl tbl-utama" data-aksi="simpan">' + ikon('save') + 'Simpan</button>',
+      aksi: { simpan: function () {
+        var f = $('#fSandi', rec.el); if (!Form.cekWajib(f)) return; var d = Form.baca(f);
+        if (d.baru !== d.ulang) return Form.galat(f, { fields: { ulang: 'Tidak sama.' } });
+        sibuk($('[data-aksi=simpan]', rec.el), T('auth.gantiSandi', { lama: d.lama, baru: d.baru }, { sesudah: [] })).then(function (r) { if (r && r.token) Sesi.simpanToken(r.token); rec.tutup(); Toast.ok('Kata sandi diperbarui. Sesi di perangkat lain berakhir.'); }).catch(function (er) { if (!Form.galat(f, er)) Toast.galat(er); });
+      } } });
+  },
+  keluar: function () {
+    var t = Sesi.token; if (t) API.panggil('auth.keluar', {}, { diam: true, sesudah: [] }).catch(function () { });
+    Sesi.hapus(); Laci.tutupSemua(); Layar.masuk('Anda telah keluar.');
+  }
+};
+
+/* ======================= Mulai ======================= */
+/* window.Inspeksi_sinkron dipasang oleh hal-inspeksi.js */
+function mulaiAplikasi() {
+  Shell.gambar();
+  if (!Router.parse().id) location.replace('#/' + Sesi.halamanAwal());
+  Router.tampilkan();
+  // prefetch saat idle: data 4 menu teratas peran ini (tergabung 1 batch)
+  var daftar = [];
+  Sesi.boot.menu.slice(0, 5).forEach(function (id) { var d = Hal[id]; if (d && d.muat && d.prefetch !== false) try { daftar = daftar.concat(d.muat({}, [])); } catch (e) { } });
+  setTimeout(function () { Data.prefetch(daftar.slice(0, 8)); }, 1500);
+  Notif.mulai();
+  if (window.Inspeksi_sinkron) setTimeout(window.Inspeksi_sinkron, 3000);
+}
+function boot() {
+  if (!Sesi.muat()) { Layar.masuk(); return; }
+  var lama = Sesi.bootTersimpan();
+  if (lama) {
+    Sesi.terapkanBoot(lama); Data.pulihkanSesi(); mulaiAplikasi();          // F5: 0 menunggu
+    API.panggil('auth.boot', {}, { diam: true }).then(function (b) {
+      Data.isi('auth.boot', {}, b);
+      if (hashData(b) !== hashData(lama)) { Sesi.terapkanBoot(b); Shell.gambarMenu(); Shell.perbaruiLonceng(b.notif_belum || 0); }
+    }).catch(function (er) { if (er.code === 'AUTH_REQUIRED') Sesi.berakhir(er.message); });
+    return;
+  }
+  Layar.awal(); API.hangatkan('boot');
+  var r = Router.parse(), d = Hal[r.id], muat = []; try { muat = d && d.muat ? d.muat(r.q, r.param) : []; } catch (e) { }
+  muat.forEach(function (x) { Q(x[0], x[1]).catch(function () { }); });       // tik yang sama → 1 batch bersama boot
+  Q('auth.boot', {}).then(function (b) { Sesi.terapkanBoot(b); mulaiAplikasi(); }).catch(function (er) {
+    if (er.code === 'AUTH_REQUIRED') { Sesi.hapus(); Layar.masuk(er.message); }
+    else if (er.code === 'GANTI_SANDI') Layar.gantiSandi(true);
+    else $('#app').innerHTML = '<div class="layar-awal"><div class="kartu" style="max-width:460px">' + Kosong.html('wifi-off', 'Tidak dapat memuat aplikasi', esc(er.message), '<button class="tbl tbl-utama" onclick="location.reload()">' + ikon('refresh-cw') + 'Coba lagi</button> <button class="tbl" onclick="Sesi.hapus();Layar.masuk()">Masuk ulang</button>') + '</div></div>';
+  });
+}
+
+/* ======================= PWA ======================= */
+var PWA = {
+  prompt: null,
+  daftar: function () {
+    if (!('serviceWorker' in navigator) || location.protocol === 'file:' || /[?&]nosw/.test(location.search)) return;
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('./sw.js').then(function (reg) {
+        reg.addEventListener('updatefound', function () {
+          var w = reg.installing; if (!w) return;
+          w.addEventListener('statechange', function () { if (w.state === 'installed' && navigator.serviceWorker.controller) Toast.tampil('Versi baru FLEETIQ tersedia. Muat ulang halaman untuk memakai.', 'peringatan', 9000); });
+        });
+      }).catch(function () { });
+    });
+    window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); PWA.prompt = e; });
+    window.addEventListener('appinstalled', function () { PWA.prompt = null; Toast.ok('FLEETIQ terpasang di perangkat.'); });
+  },
+  pasang: function () { var p = PWA.prompt; if (!p) return; p.prompt(); (p.userChoice || Promise.resolve()).then(function () { PWA.prompt = null; }); }
+};
+PWA.daftar();
+document.addEventListener('DOMContentLoaded', boot);

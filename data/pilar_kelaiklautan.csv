@@ -1,0 +1,11 @@
+kode_pilar,nama,cakupan,unsur_kelaiklautan_uu17
+KL-SAF,Keselamatan Kapal,"Konstruksi, permesinan, listrik, stabilitas, perlengkapan, alat keselamatan (LSA), pemadam (FFA), navigasi & radio",True
+KL-POL,Pencegahan Pencemaran dari Kapal,"Minyak, sampah, kotoran, udara, anti-fouling, air balas, SOPEP",True
+KL-MAN,Pengawakan,"Jumlah & kualifikasi awak (COC/COP), safe manning, dinas jaga, jam istirahat",True
+KL-LLD,Garis Muat & Pemuatan,"Garis muat, tutup kedap, pemuatan & lashing kendaraan, stabilitas pemuatan",True
+KL-WEL,Kesejahteraan Awak & Kesehatan Penumpang,"Akomodasi awak, makanan, sanitasi, P3K, MLC, kesehatan penumpang",True
+KL-LEG,Status Hukum Kapal,"Surat ukur, surat laut, grosse akte, pendaftaran, izin usaha & operasi",True
+KL-ISM,Manajemen Keselamatan & Pencegahan Pencemaran,"ISM Code / SMS: DOC, SMC, prosedur, audit, NCR, drill, PMS",True
+KL-SEC,Manajemen Keamanan Kapal,"ISPS Code: SSP, SSO, catatan keamanan, kontrol akses, CCTV",True
+SPM,Standar Pelayanan Minimal Penumpang,"Pelayanan penumpang & kendaraan angkutan penyeberangan (bukan unsur kelaiklautan, wajib regulasi)",False
+OPS,Kinerja Operasional (internal),"Standar internal perusahaan (VOTE): bahan bakar, kenyamanan premium, kinerja tim",False

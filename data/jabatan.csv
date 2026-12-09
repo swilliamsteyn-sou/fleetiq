@@ -1,0 +1,17 @@
+kode_jabatan,nama,nama_en,departemen,level_stcw,urutan_sijil,nilai_di_monitoring
+NKH,Nakhoda,Master,DECK,MANAJEMEN,1,a.NAKHODA
+MU1,Mualim I,Chief Officer,DECK,MANAJEMEN,2,b.MUALIM I
+MU2,Mualim II,2nd Officer,DECK,OPERASIONAL,3,c.MUALIM II
+MU3,Mualim III,3rd Officer,DECK,OPERASIONAL,4,d.MUALIM III
+MU4,Mualim IV,4th Officer,DECK,OPERASIONAL,5,
+SRG,Serang,Bosun,DECK,RATING,6,e.SERANG
+JMD,Juru Mudi,AB / Helmsman,DECK,RATING,7,f.JURU MUDI
+KLS,Kelasi,Ordinary Seaman,DECK,RATING,8,g.KELASI
+JMS,Juru Masak,Cook,CATERING,RATING,9,h.JURU MASAK
+KKM,Kepala Kamar Mesin,Chief Engineer,ENGINE,MANAJEMEN,10,i.KKM
+MS2,Masinis II,2nd Engineer,ENGINE,MANAJEMEN,11,j.MASINIS II
+MS3,Masinis III,3rd Engineer,ENGINE,OPERASIONAL,12,k.MASINIS III
+MS4,Masinis IV,4th Engineer,ENGINE,OPERASIONAL,13,l.MASINIS IV
+MDM,Mandor Mesin,Fitter / No.1 Oiler,ENGINE,RATING,14,m.MANDOR MESIN
+JMY,Juru Minyak,Oiler,ENGINE,RATING,15,n.JURU MINYAK
+CDT,Kadet,Cadet,DECK/ENGINE,TRAINEE,16,
