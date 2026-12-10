@@ -6,7 +6,7 @@ var Temuan = {
   /** Kolom tabel temuan (dipakai juga di profil kapal & dashboard). */
   kolom: function () {
     return [
-      { k: 'uraian', l: 'Temuan', f: function (t) { return '<span class="sel-utama">' + esc(t.uraian) + '</span><span class="sub">' + esc([t.temuan_id, t.komponen].filter(Boolean).join(' · ')) + '</span>'; } },
+      { k: 'uraian', l: 'Temuan', f: function (t) { return '<span class="sel-utama">' + esc(t.uraian) + (t.jumlah_kejadian > 1 ? ' <span class="lencana lencana-ulang" title="Masalah yang sama tercatat ' + t.jumlah_kejadian + ' kali (inspeksi/laporan berbeda)">×' + t.jumlah_kejadian + '</span>' : '') + '</span><span class="sub">' + esc([t.temuan_id, t.komponen].filter(Boolean).join(' · ')) + '</span>'; } },
       { k: 'nama_kapal', l: 'Kapal', f: function (t) { return esc(namaKapalPendek(t.nama_kapal)); } },
       { k: 'sumber', l: 'Sumber', f: function (t) { return esc(t.jenis_inspeksi ? (t.jenis_inspeksi === 'GI' ? 'GI' : t.jenis_inspeksi) : LABEL.sumber[t.sumber] || t.sumber) + (t.jenis_temuan === 'NC' ? ' <span class="lencana">NC</span>' : ''); } },
       { k: 'klasifikasi', l: 'Klasifikasi', nilai: function (t) { return { CRITICAL: 0, MAJOR: 1, MINOR: 2, OBSERVATION: 3 }[t.klasifikasi]; }, f: function (t) { return klas(t.klasifikasi); } },
@@ -39,20 +39,69 @@ var Temuan = {
     ];
     var rec = Laci.buka({ judul: ubah ? 'Ubah rincian temuan' : 'Laporkan temuan / kerusakan', lebar: 'lebar', laci: true, atas: ubah ? '<span class="redup kecil">' + esc(o.id) + '</span>' : '',
       isi: (ubah ? '' : '<div class="kotak kotak-info mb">' + ikon('info') + '<div>Temuan dari inspeksi dicatat otomatis saat mengisi checklist. Formulir ini untuk laporan kerusakan dari kapal, sea trial, docking, atau audit. Batas waktu ditetapkan otomatis sesuai klasifikasi.</div></div>') +
-        '<form novalidate>' + Form.html(fields, d) + '</form>',
+        '<form novalidate>' + Form.html(fields, d) + '</form>' + (ubah ? '' : '<div data-mirip></div>'),
       kaki: '<button class="tbl" data-aksi="tutup">Batal</button><button class="tbl tbl-utama" data-aksi="simpan">' + ikon('save') + 'Simpan</button>',
       aksi: { simpan: function (btn) {
         var f = $('form', rec.el); if (!Form.cekWajib(f)) return; var x = Form.baca(f);
         if (!ubah) { x.foto = x.foto ? x.foto.split(',') : []; if (x.tanggal > hariIni()) return Form.galat(f, { fields: { tanggal: 'Tidak boleh di masa depan.' } }); }
-        sibuk(btn, T('temuan.simpan', { id: o.id || '', data: x }, { sesudah: sesudahPlus(ubah ? [['temuan.detail', { id: o.id }]] : []) })).then(function (r) {
-          Laci.tutupSemua(); segarkanHalaman(); Toast.ok(ubah ? 'Rincian temuan tersimpan.' : 'Temuan dilaporkan.' + (x.klasifikasi === 'CRITICAL' ? ' Notifikasi CRITICAL dikirim.' : '')); Temuan.detail(r.id);
+        var gb = !ubah && $('[name=gabung_ke]:checked', rec.el), gabungKe = gb && gb.value ? gb.value : '';
+        sibuk(btn, T('temuan.simpan', { id: o.id || '', data: x, gabung_ke: gabungKe }, { sesudah: sesudahPlus(ubah ? [['temuan.detail', { id: o.id }]] : []) })).then(function (r) {
+          Laci.tutupSemua(); segarkanHalaman();
+          Toast.ok(ubah ? 'Rincian temuan tersimpan.' : r.digabung ? 'Masalah ini sudah tercatat: dicatat sebagai kejadian ulang pada ' + r.id + ' (tidak membuat temuan ganda).' : 'Temuan dilaporkan.' + (x.klasifikasi === 'CRITICAL' ? ' Notifikasi CRITICAL dikirim.' : '')); Temuan.detail(r.id);
         }).catch(function (er) { if (!Form.galat(f, er)) Toast.galat(er); });
       } } });
     Berkas.pasang(rec.el);
     if (!ubah) {
       var kapalSel = $('[name=kapal_id]', rec.el), fotoIn = $('[data-berkas=foto]', rec.el);
       var atur = function () { fotoIn.setAttribute('data-kapal', kapalSel.value); }; kapalSel.addEventListener('change', atur); atur();
+      Temuan.pasangMirip(rec.el, function () { return { kapal_id: kapalSel.value, uraian: $('[name=uraian]', rec.el).value, komponen: $('[name=komponen]', rec.el).value }; });
     }
+  },
+
+  /** Cek temuan serupa yang masih terbuka saat mengetik (register temuan bersama → tidak ada temuan ganda). */
+  pasangMirip: function (root, ambil) {
+    var w = $('[data-mirip]', root), terakhir = '';
+    var cek = debounce(function () {
+      var p = ambil(), kunci = p.kapal_id + '|' + p.komponen + '|' + p.uraian;
+      if (kunci === terakhir) return; terakhir = kunci;
+      if (!p.kapal_id || (p.komponen + ' ' + p.uraian).trim().length < 6) { w.innerHTML = ''; return; }
+      Q('temuan.cariMirip', p).then(function (r) {
+        if (terakhir !== kunci || !w.isConnected) return;
+        w.innerHTML = r.rows.length ? '<div class="kotak kotak-peringatan mt">' + ikon('copy') + '<div class="isi-flex"><b>Masalah serupa sudah tercatat di kapal ini.</b> Pilih bila ini masalah yang sama, agar dicatat sebagai kejadian ulang (bukan temuan baru):' +
+          '<div class="kolom mt-s">' + r.rows.map(function (m) {
+            return '<label class="cek"><input type="radio" name="gabung_ke" value="' + esc(m.temuan_id) + '"> ' + klas(m.klasifikasi) + ' <span>' + esc((m.komponen ? m.komponen + ': ' : '') + m.uraian) + ' <span class="redup kecil">(' + esc(m.temuan_id) + ' · ' + esc(m.jenis_inspeksi || LABEL.sumber[m.sumber] || m.sumber) + ' · ' + tgl(m.dibuat_pada) + (m.jumlah_kejadian > 1 ? ' · ×' + m.jumlah_kejadian : '') + ' · kemiripan ' + m.skor + '%)</span></span></label>';
+          }).join('') + '<label class="cek"><input type="radio" name="gabung_ke" value="" checked> Bukan, ini temuan baru</label></div></div></div>' : '';
+      }).catch(function () { });
+    }, 450);
+    root.addEventListener('input', function (e) { if (e.target.name === 'uraian' || e.target.name === 'komponen') cek(); });
+    root.addEventListener('change', function (e) { if (e.target.name === 'kapal_id') cek(); });
+  },
+  /** Gabungkan dua temuan: sumber (yang lebih baru) menjadi kejadian ulang dari tujuan. */
+  gabung: function (sumber, tujuan, sesudah) {
+    Laci.konfirmasi({ judul: 'Gabungkan temuan?', pesan: '<b>' + esc(sumber.temuan_id) + '</b> (' + esc(sumber.uraian) + ') dicatat sebagai kejadian ulang dari <b>' + esc(tujuan.temuan_id) + '</b> (' + esc(tujuan.uraian) + '). Riwayat dan foto tetap tersimpan; tindak lanjut cukup di satu temuan.',
+      alasan: true, labelAlasan: 'Catatan (opsional)', ya: 'Gabungkan' })
+      .then(function (a) {
+        if (!a) return;
+        T('temuan.gabung', { id: sumber.temuan_id, ke: tujuan.temuan_id, alasan: a === true ? '' : a }).then(function (r) { Data.hapusSemua(); Laci.tutupSemua(); segarkanHalaman(); Toast.ok('Temuan digabung ke ' + r.id + '.'); if (sesudah) sesudah(r); else Temuan.detail(r.id); }).catch(Toast.galat.bind(Toast));
+      });
+  },
+  /** Pindai temuan terbuka yang kemungkinan ganda (data lama sebelum register bersama). */
+  periksaGanda: function (kapalId) {
+    var rec = Laci.buka({ judul: 'Periksa temuan ganda', laci: true, lebar: 'lebar', isi: '<div class="skel"><i style="height:120px"></i><i style="height:120px"></i></div>' });
+    Q('temuan.ganda', kapalId ? { kapal_id: kapalId } : {}, { paksa: true }).then(function (d) {
+      if (!rec.el.isConnected) return;
+      if (!d.grup.length) { rec.setIsi(Kosong.html('circle-check', 'Tidak ada temuan ganda', 'Semua temuan terbuka sudah unik per kapal.')); return; }
+      var semua = {};
+      rec.setIsi('<p class="redup kecil">Kelompok temuan terbuka dengan kunci masalah sama atau uraian sangat mirip (≥ 75%). Gabungkan yang memang sama; yang pertama (paling lama) menjadi temuan induk.</p>' +
+        d.grup.map(function (g, gi) {
+          semua['i' + gi] = g.induk; g.anggota.forEach(function (a, ai) { semua['a' + gi + '_' + ai] = a; });
+          var baris = function (x, kunci, induk) { return '<div class="baris-antara" style="padding:6px 0;border-top:1px solid var(--sand)"><div class="isi-flex">' + klas(x.klasifikasi) + ' ' + esc(x.uraian) + '<div class="kecil redup">' + esc(x.temuan_id) + ' · ' + esc(x.sumber) + ' · ' + tgl(x.tgl) + ' · ' + esc(LABEL.temuan[x.status] || x.status) + (x.skor != null ? ' · ' + (x.pasti ? 'kunci sama' : 'mirip ' + x.skor + '%') : '') + '</div></div>' +
+            (induk ? '<span class="lencana">induk</span>' : d.boleh.gabung ? '<button class="tbl tbl-kecil" data-aksi="gabung" data-a="' + kunci + '" data-i="i' + gi + '">' + ikon('copy', 'ik-s') + 'Gabungkan</button>' : '') + '</div>'; };
+          return '<section class="kartu mb"><div class="kartu-kepala"><h3>' + ikon('ship') + esc(g.nama_kapal) + '</h3><span class="redup kecil">' + (g.anggota.length + 1) + ' temuan</span></div><div class="kartu-isi">' +
+            baris(g.induk, 'i' + gi, true) + g.anggota.map(function (a, ai) { return baris(a, 'a' + gi + '_' + ai); }).join('') + '</div></section>';
+        }).join(''));
+      rec.aksi.gabung = function (el) { Temuan.gabung(semua[el.getAttribute('data-a')], semua[el.getAttribute('data-i')], function () { Temuan.periksaGanda(kapalId); }); };
+    }).catch(function (er) { rec.setIsi(Kosong.html('circle-alert', 'Gagal memuat', esc(er.message))); });
   },
 
   /** Laci detail + linimasa tindak lanjut. */
@@ -70,14 +119,30 @@ var Temuan = {
         ['Batas waktu', t.batas_waktu ? tgl(t.batas_waktu) + (t.terbuka && t.sisa != null ? ' <b style="color:' + (t.sisa < 0 ? 'var(--brick)' : 'inherit') + '">(' + sisaTeks(t.sisa) + ')</b>' : '') : '–'],
         ['Ditutup', t.ditutup_pada ? tglJam(t.ditutup_pada) : '–']]);
       var tl = d.tindak_lanjut;
-      rec.setIsi('<div class="baris bungkus mb">' + klas(t.klasifikasi) + pil('temuan', t.status) + (t.lewat ? '<span class="pil p-tidak">' + ikon('clock', 'ik-s') + 'Lewat batas</span>' : '') + '<span class="redup kecil">' + esc(t.temuan_id) + '</span></div>' +
+      var kj = d.kejadian || [], mirip = d.mirip || [], prb = d.perbaikan || [], pgd = d.pengadaan || [];
+      rec.setIsi((d.dialihkan_dari ? '<div class="kotak kotak-info mb">' + ikon('copy') + '<div>Temuan <b>' + esc(d.dialihkan_dari) + '</b> sudah digabung ke temuan ini (masalah yang sama).</div></div>' : '') +
+        '<div class="baris bungkus mb">' + klas(t.klasifikasi) + pil('temuan', t.status) + (t.lewat ? '<span class="pil p-tidak">' + ikon('clock', 'ik-s') + 'Lewat batas</span>' : '') + (t.jumlah_kejadian > 1 ? '<span class="lencana lencana-ulang" title="Masalah yang sama tercatat di beberapa inspeksi/laporan">Tercatat ' + t.jumlah_kejadian + '×</span>' : '') + '<span class="redup kecil">' + esc(t.temuan_id) + '</span></div>' +
         '<p style="font-size:16px;color:var(--espresso);margin:0 0 14px;white-space:pre-wrap">' + esc(t.uraian) + '</p>' +
         (t.alasan_klasifikasi ? '<p class="redup kecil" style="margin-top:-6px">Alasan klasifikasi: ' + esc(t.alasan_klasifikasi) + '</p>' : '') +
         '<div class="dl mb">' + dl.map(function (x) { return '<div><dt>' + x[0] + '</dt><dd>' + x[1] + '</dd></div>'; }).join('') + '</div>' +
         (d.inspeksi ? '<div class="kotak kotak-info mb">' + ikon('clipboard-check') + '<div class="isi-flex">Dari <a href="' + Inspeksi.href(d.inspeksi.inspeksi_id) + '">' + esc(LABEL.jenis_inspeksi[d.inspeksi.jenis] || d.inspeksi.jenis) + ' ' + tgl(d.inspeksi.tgl) + '</a>' + (t.item ? '<br><span class="kecil">Item ' + esc(t.item.no || t.item.kode) + ' · ' + esc(t.item.bagian) + ': ' + esc(t.item.uraian) + '</span>' : '') + '</div></div>' : '') +
+        (d.inventaris ? V21.kartuInvTemuan(d.inventaris, t, b) : '') +
         (Object.keys(d.regulasi).length ? '<div class="fld mb"><label>Regulasi</label><div class="baris bungkus">' + Object.keys(d.regulasi).map(function (k) { var r = d.regulasi[k]; return '<span class="lencana" data-tip="' + esc(r.judul || '') + '">' + esc(r.nomor || k) + '</span>'; }).join('') + '</div></div>' : '') +
         ([['Penyebab', t.penyebab], ['Tindakan perbaikan', t.tindakan_perbaikan], ['Tindakan pencegahan', t.tindakan_pencegahan], ['Rekomendasi', t.rekomendasi]].filter(function (x) { return x[1]; }).map(function (x) { return '<div class="fld mb"><label>' + x[0] + '</label><p style="margin:0;white-space:pre-wrap">' + esc(x[1]) + '</p></div>'; }).join('')) +
         (foto.length ? '<div class="fld mb"><label>Foto temuan</label><div class="foto-item">' + foto.map(function (f, n) { return '<a href="#" class="bk" data-lihat-berkas="' + esc(f) + '">' + ikon('image', 'ik-s') + 'Foto ' + (n + 1) + '</a>'; }).join('') + '</div></div>' : '') +
+        (kj.length ? '<h3 class="serif mt">Riwayat kejadian (' + (kj.length + 1) + ')</h3><p class="redup kecil" style="margin-top:-4px">Masalah ini tercatat pertama ' + tgl(String(t.dibuat_pada).slice(0, 10)) + ' lalu terlihat lagi di:</p><div class="kolom mb">' + kj.map(function (k) {
+          var fk = String(k.foto || '').split(',').filter(Boolean);
+          return '<div class="kartu kartu-isi kecil"><div class="baris-antara"><b>' + tgl(k.tanggal) + ' · ' + esc(k.jenis_inspeksi ? (LABEL.jenis_inspeksi[k.jenis_inspeksi] || k.jenis_inspeksi) : LABEL.sumber[k.sumber] || k.sumber || '') + '</b>' + (k.klasifikasi ? klas(k.klasifikasi) : '') + '</div>' +
+            (k.inspeksi_id ? '<a href="' + Inspeksi.href(k.inspeksi_id) + '">' + esc(k.inspeksi_id) + '</a> ' : '') + (k.catatan ? '<span style="white-space:pre-wrap">' + esc(k.catatan) + '</span>' : '') + (k.oleh_nama ? ' <span class="redup">· ' + esc(k.oleh_nama) + '</span>' : '') +
+            (fk.length ? '<div class="foto-item mt-s">' + fk.map(function (f, n) { return '<a href="#" class="bk" data-lihat-berkas="' + esc(f) + '">' + ikon('image', 'ik-s') + 'Foto ' + (n + 1) + '</a>'; }).join('') + '</div>' : '') + '</div>';
+        }).join('') + '</div>' : '') +
+        (prb.length || pgd.length ? '<h3 class="serif mt">Perbaikan & pengadaan</h3><div class="kolom mb">' +
+          prb.map(function (r) { return '<a class="kartu kartu-isi baris" href="#/perawatan?buka=' + encodeURIComponent(r.perbaikan_id) + '" style="color:inherit;text-decoration:none">' + ikon('wrench') + '<span class="isi-flex">Perbaikan <b>' + esc(r.perbaikan_id) + '</b> · ' + esc(LABEL.lokasi_prb[r.lokasi] || r.lokasi || '') + (r.tgl_selesai ? ' · selesai ' + tgl(r.tgl_selesai) : '') + '</span>' + pil('perbaikan', r.status) + '</a>'; }).join('') +
+          pgd.map(function (r) { return '<a class="kartu kartu-isi baris" href="#/inventaris?seg=pengadaan&q=' + encodeURIComponent(r.pengadaan_id) + '" style="color:inherit;text-decoration:none">' + ikon('send') + '<span class="isi-flex">Pengadaan <b>' + esc(r.pengadaan_id) + '</b> · ' + esc(r.uraian) + '</span>' + pil('pengadaan', r.status) + '</a>'; }).join('') + '</div>' : '') +
+        (mirip.length ? '<div class="kotak kotak-peringatan mt">' + ikon('copy') + '<div class="isi-flex"><b>Kemungkinan temuan yang sama</b> (masih terbuka di kapal ini):' + mirip.map(function (m, i) {
+          return '<div class="baris-antara mt-s"><span>' + klas(m.klasifikasi) + ' ' + esc((m.komponen ? m.komponen + ': ' : '') + m.uraian) + ' <span class="redup kecil">(' + esc(m.temuan_id) + ' · ' + tgl(m.dibuat_pada) + ' · ' + m.skor + '%)</span></span>' +
+            '<span class="baris"><a href="#" class="tbl tbl-kecil tbl-hantu" data-aksi="bukaMirip" data-i="' + i + '">' + ikon('eye', 'ik-s') + '</a>' + (b.gabung ? '<button class="tbl tbl-kecil" data-aksi="gabungMirip" data-i="' + i + '">' + ikon('copy', 'ik-s') + 'Gabungkan</button>' : '') + '</span></div>';
+        }).join('') + '</div></div>' : '') +
         '<h3 class="serif mt">Tindak lanjut</h3>' + (tl.length ? '<div class="lini">' + tl.map(function (x) {
           var bk = String(x.berkas || '').split(',').filter(Boolean);
           return '<div class="' + (x.hasil_verifikasi === 'TOLAK' ? 'merah' : '') + '"><div class="kartu"><div class="baris-antara"><b>' + tgl(x.tanggal) + ' · ' + esc(x.oleh_nama) + '</b>' + pil('temuan', x.status_sesudah) + '</div><p style="margin:6px 0;white-space:pre-wrap">' + esc(x.uraian) + '</p>' +
@@ -86,6 +151,13 @@ var Temuan = {
         }).join('') + '</div>' : '<p class="redup kecil">Belum ada tindak lanjut.</p>'));
       var k = '<button class="tbl tbl-hantu" data-aksi="ekspor">' + ikon('download') + 'Ekspor</button><span class="isi-flex"></span>';
       var lain = [];
+      if (b.perbaikan && window.Perawatan) lain.push({ t: prb.some(function (r) { return ['SELESAI', 'DIBATALKAN'].indexOf(r.status) < 0; }) ? 'Perbaikan sedang berjalan' : 'Buat perbaikan', ikon: 'wrench', fn: function () {
+        var jalan = prb.filter(function (r) { return ['SELESAI', 'DIBATALKAN'].indexOf(r.status) < 0; })[0];
+        if (jalan) location.hash = '#/perawatan?buka=' + encodeURIComponent(jalan.perbaikan_id); else Perawatan.formPerbaikan({ temuan: t });
+      } });
+      if (b.pengadaan && window.Inventaris) lain.push({ t: 'Ajukan kebutuhan pengadaan', ikon: 'send', fn: function () { Inventaris.formPengadaan({ kapal_id: t.kapal_id, sumber: 'TEMUAN', ref_id: t.temuan_id, uraian: 'Kebutuhan untuk perbaikan: ' + (t.komponen ? t.komponen + ' - ' : '') + t.uraian, prioritas: t.klasifikasi === 'CRITICAL' ? 'TINGGI' : 'SEDANG' }); } });
+      if (b.inventaris) lain.push({ t: 'Perbarui peralatan di Inventaris', ikon: 'package', fn: function () { V21.perbaruiDariTemuan(t); } });
+      if (b.taut_inventaris) lain.push({ t: d.inventaris && d.inventaris.inventaris_id ? 'Ganti tautan peralatan inventaris' : 'Tautkan ke peralatan inventaris', ikon: 'package', fn: function () { V21.tautkanInv(t); } });
       if (b.ubah) lain.push({ t: 'Ubah rincian', ikon: 'pencil', fn: function () { Temuan.form({ id: t.temuan_id, data: t }); } });
       if (b.klasifikasi) lain.push({ t: 'Ubah klasifikasi', ikon: 'flag', fn: function () { Temuan.ubahKlas(t); } });
       if (b.batal) lain.push({ t: 'Batalkan temuan', ikon: 'trash-2', bahaya: true, fn: function () { Temuan.batal(t); } });
@@ -94,6 +166,12 @@ var Temuan = {
       if (b.tindak) k += '<button class="tbl tbl-utama" data-aksi="tindak">' + ikon('wrench') + 'Catat tindak lanjut</button>';
       rec.kaki.innerHTML = k;
       rec.aksi.lain = function (el) { menuTarik(el, lain); };
+      rec.aksi.perbaruiInv = function () { V21.perbaruiDariTemuan(t); };
+      rec.aksi.bukaMirip = function (el) { Temuan.detail(mirip[+el.getAttribute('data-i')].temuan_id); };
+      rec.aksi.gabungMirip = function (el) {
+        var m = mirip[+el.getAttribute('data-i')], mObj = { temuan_id: m.temuan_id, uraian: m.uraian }, tObj = { temuan_id: t.temuan_id, uraian: t.uraian };
+        if (String(m.dibuat_pada) < String(t.dibuat_pada).slice(0, 10)) Temuan.gabung(tObj, mObj); else Temuan.gabung(mObj, tObj);
+      };
       rec.aksi.tindak = function () { Temuan.tindak(t); };
       rec.aksi.terima = function (el) { Temuan.verifikasi(t, 'TERIMA', el); };
       rec.aksi.tolak = function (el) { Temuan.verifikasi(t, 'TOLAK', el); };
@@ -159,6 +237,7 @@ Router.daftar('temuan', {
       var kpi = function (v, label, kls, n) { return '<a href="#" class="kartu kpi ' + kls + (q.k === v ? ' aktif-kpi' : '') + '" data-aksi="kpi" data-v="' + v + '"><b>' + n + '</b><span>' + label + '</span></a>'; };
       var critical = hitung(d.rows, function (t) { return t.terbuka && t.klasifikasi === 'CRITICAL'; });
       ctx.el.innerHTML = '<div class="kepala-hal"><div><h1>Temuan</h1><p>Defect list & non-conformity terpadu dari inspeksi, GI, laporan kerusakan, sea trial, docking, dan audit.</p></div><div class="baris bungkus">' +
+        '<button class="tbl" data-aksi="ganda" title="Cari temuan terbuka yang tercatat lebih dari sekali">' + ikon('copy') + 'Periksa ganda</button>' +
         '<button class="tbl" data-aksi="ekspor">' + ikon('download') + 'Ekspor</button>' + (d.boleh.tambah ? '<button class="tbl tbl-utama" data-aksi="baru">' + ikon('plus') + 'Laporkan Temuan</button>' : '') + '</div></div>' +
         '<div class="grid g4 kpi-grid mb">' + kpi('terbuka', 'Terbuka', 'tidak', R.terbuka) + kpi('critical', 'Critical terbuka', 'tidak', critical) + kpi('lewat', 'Lewat batas', 'syarat', R.lewat) + kpi('verifikasi', 'Menunggu verifikasi', '', R.status.PENDING_VERIFICATION || 0) + '</div>' +
         '<div class="kartu filter-bar mb">' + (Sesi.boot.kapal.length > 1 ? pilihFilter('kapal_id', 'Kapal', opsiKapal(), q.kapal_id) : '') +
@@ -193,13 +272,14 @@ Router.daftar('temuan', {
       ctx.aksi.cari = debounce(function (el) { ubahQ({ q: el.value }); tabel.set(saring()); }, 160);
       ctx.aksi.kpi = function (el) { var v = el.getAttribute('data-v'); ubahQ({ k: q.k === v ? '' : v, status: q.k === v ? q.status : 'TERBUKA' }); ctx.muatUlang(); };
       ctx.aksi.baru = function () { Temuan.form({ kapal_id: q.kapal_id }); };
+      ctx.aksi.ganda = function () { Temuan.periksaGanda(q.kapal_id); };
       ctx.aksi.segarkan = function (el) { sibuk(el, Q('temuan.list', {}, { paksa: true })).then(function () { ctx.muatUlang(); Toast.ok('Data diperbarui.'); }).catch(Toast.galat.bind(Toast)); };
       ctx.aksi.ekspor = function (el) {
         Ekspor.menu(el, function () {
           var rows = saring();
           return { judul: 'Defect List / Daftar Temuan', lanskap: true, nama: 'Temuan_' + hariIni(), meta: [['Per tanggal', tgl(d.hari, true)], ['Jumlah', rows.length], ['Terbuka (semua)', R.terbuka], ['Lewat batas', R.lewat]],
-            bagian: [{ judul: 'Temuan', waMaks: 40, tabel: { kepala: ['ID', 'Kapal', 'Sumber', 'Uraian', 'Komponen', 'Klasifikasi', 'Batas waktu', 'Sisa hari', 'Status', 'PIC'],
-              baris: rows.map(function (t) { return [t.temuan_id, t.nama_kapal, t.jenis_inspeksi || LABEL.sumber[t.sumber] || t.sumber, t.uraian, t.komponen, LABEL.klasifikasi[t.klasifikasi], t.batas_waktu, t.sisa == null ? '' : t.sisa, LABEL.temuan[t.status] || t.status, t.pic]; }) } }] };
+            bagian: [{ judul: 'Temuan', waMaks: 40, tabel: { kepala: ['ID', 'Kapal', 'Sumber', 'Uraian', 'Komponen', 'Klasifikasi', 'Tercatat (x)', 'Batas waktu', 'Sisa hari', 'Status', 'PIC'],
+              baris: rows.map(function (t) { return [t.temuan_id, t.nama_kapal, t.jenis_inspeksi || LABEL.sumber[t.sumber] || t.sumber, t.uraian, t.komponen, LABEL.klasifikasi[t.klasifikasi], t.jumlah_kejadian || 1, t.batas_waktu, t.sisa == null ? '' : t.sisa, LABEL.temuan[t.status] || t.status, t.pic]; }) } }] };
         }, { modul: 'TEMUAN' });
       };
     });

@@ -6,7 +6,7 @@ var MENU_DEF = [
   { id: 'general-inspection', l: 'General Inspection', i: 'clipboard-list', g: 1 }, { id: 'temuan', l: 'Temuan & Tindak Lanjut', i: 'triangle-alert', g: 1 },
   { id: 'inventaris', l: 'Inventaris', i: 'package', g: 2 }, { id: 'perawatan', l: 'Perawatan & Perbaikan', i: 'wrench', g: 2 }, { id: 'docking', l: 'Docking', i: 'anchor', g: 2 },
   { id: 'operasional', l: 'Operasional & BBM', i: 'fuel', g: 2 },
-  { id: 'laporan', l: 'Laporan', i: 'chart-column', g: 3 }, { id: 'notifikasi', l: 'Notifikasi', i: 'bell', g: 3 }, { id: 'master', l: 'Master Data', i: 'database', g: 3 },
+  { id: 'laporan', l: 'Laporan', i: 'chart-column', g: 3 }, { id: 'notifikasi', l: 'Notifikasi', i: 'bell', g: 3 }, { id: 'master', l: 'Master Data', i: 'database', g: 3 }, { id: 'regulasi', l: 'Regulasi', i: 'book-open', g: 3 },
   { id: 'pengguna', l: 'Pengguna', i: 'user-cog', g: 3 }, { id: 'audit', l: 'Audit Log', i: 'history', g: 3 }, { id: 'pengaturan', l: 'Pengaturan', i: 'settings', g: 3 }
 ];
 var MENU_PETA = {}; MENU_DEF.forEach(function (m) { MENU_PETA[m.id] = m; });
@@ -26,7 +26,7 @@ var Shell = {
           (Sesi.boleh('INSPEKSI', 'tambah') ? '<button class="tbl tbl-utama tbl-lebar" data-aksi="inspeksiBaru">' + ikon('clipboard-check') + 'Inspeksi Baru</button>' : '') +
           '<button class="tbl tbl-lebar" data-aksi="tambah">' + ikon('plus') + 'Tambah</button>' +
           (Sesi.punyaMenu('notifikasi') ? '<button class="lonceng" data-aksi="lonceng" aria-label="Notifikasi">' + ikon('bell', 'ik-l') + '<span class="titik sembunyi" id="titikNotif"></span></button>' : '') +
-          '<button class="profil" data-aksi="profil" aria-label="Menu akun"><span class="avatar">' + esc(inisial(me.nama)) + '</span><span class="teks"><b>' + esc(me.nama) + '</b><small>' + esc(me.peran_nama || me.peran) + '</small></span>' + ikon('chevron-down', 'ik-s') + '</button>' +
+          '<button class="profil" data-aksi="profil" aria-label="Menu akun">' + avatarHtml(me) + '<span class="teks"><b>' + esc(me.nama) + '</b><small>' + esc(me.peran_nama || me.peran) + '</small></span>' + ikon('chevron-down', 'ik-s') + '</button>' +
         '</div>' +
       '</header>' +
       '<div id="pitaJaringan"></div>' +
@@ -55,8 +55,8 @@ var Shell = {
     var menu = Sesi.boot.menu, h = '<nav>', g = 0;
     MENU_DEF.forEach(function (m) {
       if (menu.indexOf(m.id) < 0) return;
-      if (m.g !== g) { if (g) h += '<div class="pemisah"></div>'; if (m.g === 2) h += '<div class="grup-label">Fase 2</div>'; g = m.g; }
-      h += '<a class="menu" href="#/' + m.id + '" data-menu="' + m.id + '" title="' + esc(m.l) + '">' + ikon(m.i) + '<span class="lbl">' + esc(m.l) + '</span>' + (m.g === 2 ? '<span class="fase2">F2</span>' : '') + '</a>';
+      if (m.g !== g) { if (g) h += '<div class="pemisah"></div>'; if (m.g === 2) h += '<div class="grup-label">Teknis & Operasional</div>'; g = m.g; }
+      h += '<a class="menu" href="#/' + m.id + '" data-menu="' + m.id + '" title="' + esc(m.l) + '">' + ikon(m.i) + '<span class="lbl">' + esc(m.l) + '</span></a>';
     });
     h += '</nav><button class="ciutkan" data-aksi="ciutkan">' + ikon('chevrons-left') + '<span class="lbl">Ciutkan</span></button>';
     $('#sisi').innerHTML = h;
@@ -66,7 +66,7 @@ var Shell = {
     if (Router.ctx) this.tandaiMenu(Router.ctx.id);
   },
   tandaiMenu: function (id) { $$('[data-menu]').forEach(function (a) { a.classList.toggle('aktif', a.getAttribute('data-menu') === id); a.toggleAttribute('aria-current', a.getAttribute('data-menu') === id); }); },
-  jam: function () { var el = $('#jamKaki'); if (el) el.textContent = 'Laik laut hari ini, selamat sampai tujuan. • ' + tanggalPanjangWIT() + ' • ' + jamWIT() + ' WIT • FLEETIQ v' + VERSI; },
+  jam: function () { var el = $('#jamKaki'); if (el) el.textContent = (((Sesi.boot && Sesi.boot.konfig) || {}).KUTIPAN_FOOTER || 'Laik laut hari ini, selamat sampai tujuan.') + ' • ' + tanggalPanjangWIT() + ' • ' + jamWIT() + ' WIT • FLEETIQ v' + VERSI; },
   perbaruiLonceng: function (n) { var t = $('#titikNotif'); if (!t) return; t.textContent = n > 99 ? '99+' : n; t.classList.toggle('sembunyi', !n); },
   statusJaringan: function () {
     var el = $('#pitaJaringan'); if (!el) return;
@@ -102,14 +102,18 @@ var Shell = {
       if (Sesi.boleh('KRU', 'tambah')) it.push({ t: 'Kru', ikon: 'users', fn: function () { Kru.formKru(); } });
       if (Sesi.boleh('BUKU_PELAUT', 'tambah')) it.push({ t: 'Buku pelaut', ikon: 'book-user', fn: function () { Buku.form(); } });
       if (Sesi.boleh('TEMUAN', 'tambah')) it.push({ t: 'Temuan / laporan kerusakan', ikon: 'triangle-alert', fn: function () { Temuan.form(); } });
+      if (Sesi.boleh('PERAWATAN', 'tambah') && window.Perawatan) it.push({ t: 'Perbaikan / kerusakan', ikon: 'wrench', fn: function () { Perawatan.formPerbaikan({}); } });
+      if (Sesi.boleh('INVENTARIS', 'tambah') && window.Inventaris) it.push({ t: 'Peralatan inventaris', ikon: 'package', fn: function () { Inventaris.form({}); } });
+      if (Sesi.boleh('INVENTARIS', 'tambah') && window.Inventaris) it.push({ t: 'Kebutuhan pengadaan', ikon: 'send', fn: function () { Inventaris.formPengadaan({}); } });
+      if (Sesi.boleh('DOCKING', 'tambah') && window.Docking) it.push({ t: 'Rencana docking', ikon: 'anchor', fn: function () { Docking.form({}); } });
       if (Sesi.boleh('KAPAL', 'tambah')) it.push({ t: 'Kapal', ikon: 'ship', fn: function () { Kapal.formData(); } });
       if (!it.length) it.push({ t: 'Tidak ada aksi tambah untuk peran Anda', fn: function () { } });
       menuTarik(el, it);
     },
     profil: function (el) {
       menuTarik(el, [
-        { t: Sesi.boot.me.nama + ' (' + Sesi.boot.me.username + ')', ikon: 'user', fn: function () { } }, '-',
-        { t: 'Akun saya', ikon: 'user-cog', fn: function () { Router.pergi('#/akun'); } },
+        { t: Sesi.boot.me.nama + ' (' + Sesi.boot.me.username + ')', ikon: 'user', fn: function () { Router.pergi('#/akun'); } }, '-',
+        { t: 'Profil, foto & warna', ikon: 'user-cog', fn: function () { Router.pergi('#/akun'); } },
         { t: 'Ganti kata sandi', ikon: 'key-round', fn: function () { Layar.modalGantiSandi(); } }].concat(PWA.prompt ? [{ t: 'Pasang aplikasi di perangkat', ikon: 'download', fn: function () { PWA.pasang(); } }] : []).concat([
         { t: 'Segarkan data', ikon: 'refresh-cw', fn: function () { Data.hapusSemua(); Router.tampilkan(); Toast.info('Data dimuat ulang dari server.'); } },
         '-', { t: 'Keluar', ikon: 'log-out', bahaya: true, fn: function () { Layar.keluar(); } }
@@ -193,6 +197,8 @@ var Notif = {
     if (n.jenis === 'TEMUAN') return '#/temuan?buka=' + encodeURIComponent(n.ref_id);
     if (n.jenis === 'SERTIFIKAT_KAPAL') return '#/sertifikat?buka=' + encodeURIComponent(n.ref_id);
     if (n.jenis === 'DOKUMEN_KRU') return '#/kru' + (n.kapal_id ? '?kapal=' + encodeURIComponent(n.kapal_id) : '');
+    if (n.jenis === 'INVENTARIS') return '#/inventaris' + (n.kapal_id ? '?kapal_id=' + encodeURIComponent(n.kapal_id) : '');
+    if (n.jenis === 'OPERASIONAL') return '#/operasional' + (n.kapal_id ? '?kapal_id=' + encodeURIComponent(n.kapal_id) : '');
     if (n.kapal_id) return '#/kapal/' + encodeURIComponent(n.kapal_id);
     return '#/notifikasi';
   },

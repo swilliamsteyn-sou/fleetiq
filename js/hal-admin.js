@@ -42,13 +42,15 @@ var Admin = {
 /* ============================ MASTER DATA ============================ */
 var Master = {
   ENT: [['kapal', 'Kapal', 'ship'], ['regional', 'Regional', 'map-pin'], ['cabang', 'Cabang', 'building-2'], ['pelabuhan', 'Pelabuhan', 'anchor'], ['jabatan', 'Jabatan', 'users'],
-    ['katalog_kapal', 'Katalog Sertifikat Kapal', 'badge-check'], ['katalog_kru', 'Katalog Sertifikat Kru', 'book-user'], ['regulasi', 'Regulasi', 'book-open'], ['impor', 'Impor Data', 'file-up']],
+    ['katalog_kapal', 'Katalog Sertifikat Kapal', 'badge-check'], ['katalog_kru', 'Katalog Sertifikat Kru', 'book-user'], ['regulasi', 'Regulasi', 'book-open'], ['katalog_inventaris', 'Katalog Inventaris', 'package'], ['impor', 'Impor Data', 'file-up']],
   KATALOG: [['REGULASI', 'regulasi.csv', 'Regulasi'], ['PILAR', 'pilar_kelaiklautan.csv', 'Pilar kelaiklautan'], ['JABATAN', 'jabatan.csv', 'Jabatan & urutan sijil'],
     ['KAPAL', 'kapal_id.csv', 'Kapal (kode baku VSL-XXX)'], ['KATALOG_SERTIFIKAT_KAPAL', 'katalog_sertifikat_kapal.csv', 'Katalog sertifikat kapal'],
-    ['KATALOG_SERTIFIKAT_KRU', 'katalog_sertifikat_kru.csv', 'Katalog sertifikat kru'], ['ITEM_CHECKLIST', 'checklist_item_master.csv', 'Item checklist KDK, SPM, VOTE, GI']],
+    ['KATALOG_SERTIFIKAT_KRU', 'katalog_sertifikat_kru.csv', 'Katalog sertifikat kru'], ['ITEM_CHECKLIST', 'checklist_item_master.csv', 'Item checklist KDK, SPM, VOTE, GI'], ['KATALOG_INVENTARIS', 'katalog_inventaris.csv', 'Katalog inventaris & peralatan']],
   DATA: [['KAPAL_DETAIL', '1_kapal_detail.csv', 'Data kapal (detail)'], ['SERTIFIKAT_KAPAL', '2_sertifikat_kapal.csv', 'Sertifikat kapal'], ['KRU', '3_kru.csv', 'Kru'],
     ['PENEMPATAN_KRU', '4_penempatan_kru.csv', 'Penempatan kru'], ['SERTIFIKAT_KRU', '5_sertifikat_kru.csv', 'Sertifikat kru'], ['BUKU_PELAUT', '6_buku_pelaut.csv', 'Buku pelaut'],
-    ['TEMUAN_AUDIT', '7_temuan_audit_gi.csv', 'Temuan audit eksternal (GI)'], ['PKL_KRU', 'pkl_kru.csv', 'PKL (opsional)']],
+    ['AKUN_BUKU_PELAUT', '6b_akun_buku_pelaut.csv', 'Akun buku pelaut online (email & username, tanpa sandi)'],
+    ['TEMUAN_AUDIT', '7_temuan_audit_gi.csv', 'Temuan audit eksternal (GI)'], ['PKL_KRU', 'pkl_kru.csv', 'PKL (opsional)'], ['SAFE_MANNING', 'safe_manning.csv', 'Safe Manning (tersedia di data/ situs)'],
+    ['OPS_PERJALANAN', 'ops_perjalanan.csv', 'Operasional: perjalanan (cadangan sinkron)'], ['OPS_BBM', 'ops_bbm.csv', 'Operasional: ROB / BBM (cadangan sinkron)']],
   awal: function () { return Sesi.boleh('KAPAL', 'lihat') ? 'kapal' : 'regional'; },
   /** Field formulir dari meta entitas (dipakai juga oleh tombol "Ubah data kapal"). */
   fields: function (d, id) {
@@ -92,12 +94,12 @@ var Master = {
   /* ---------- Impor ---------- */
   /** Kirim baris per potongan (400) agar tiap eksekusi GAS jauh di bawah 6 menit. */
   kirimPotongan: function (aksi, dasar, rows, dryRun, kemajuan) {
-    var P = 400, total = { tambah: 0, ubah: 0, lewati: 0, galat: [], inspeksi: 0 }, i = 0;
+    var P = 400, total = { tambah: 0, ubah: 0, lewati: 0, galat: [], inspeksi: 0 }, i = 0, kunciI = {};
     var satu = function () {
       if (i >= rows.length) return Promise.resolve(total);
       var pot = rows.slice(i, i + P), mulai = i;
       return T(aksi, Object.assign({}, dasar, { rows: pot, mulai: mulai, dryRun: dryRun }), { sesudah: [] }).then(function (r) {
-        total.tambah += r.tambah || 0; total.ubah += r.ubah || 0; total.lewati += r.lewati || 0; total.inspeksi += r.inspeksi || 0; total.galat = total.galat.concat(r.galat || []).slice(0, 60);
+        total.tambah += r.tambah || 0; total.ubah += r.ubah || 0; total.lewati += r.lewati || 0; if (r.kunciInspeksi) { r.kunciInspeksi.forEach(function (k) { kunciI[k] = 1; }); total.inspeksi = Object.keys(kunciI).length; } else total.inspeksi += r.inspeksi || 0; total.galat = total.galat.concat(r.galat || []).slice(0, 60);
         i += P; if (kemajuan) kemajuan(Math.min(i, rows.length), rows.length); return satu();
       });
     };
@@ -117,7 +119,7 @@ var Master = {
         '</tbody></table></div><div class="baris bungkus mt">' + (bolehKat ? '<button class="tbl" data-aksi="pindaiKat">' + ikon('search') + 'Pindai (dry-run)</button><button class="tbl tbl-utama" data-aksi="imporKat">' + ikon('cloud-upload') + 'Impor semua katalog</button>' : '<span class="redup">Butuh hak tambah Master Data.</span>') + '</div></div></section>' +
       '<section class="kartu"><div class="kartu-kepala"><h3>' + ikon('file-up') + 'Data migrasi (file lama)</h3></div><div class="kartu-isi">' +
         '<div class="kotak kotak-peringatan mb">' + ikon('lock') + '<div>Berkas CSV migrasi memuat data pribadi kru. Simpan hanya di komputer admin, <b>jangan</b> diunggah ke repositori GitHub.</div></div>' +
-        '<form class="form" novalidate data-kirim="pindaiData">' + Form.satu({ k: 'jenis', l: 'Jenis data', t: 'pilih', w: 1, kosong: false, o: Master.DATA.map(function (x, i) { return [x[0], (i + 1) + '. ' + x[2] + ' — ' + x[1]]; }), def: st.jenis }) +
+        '<form class="form" novalidate data-kirim="pindaiData">' + Form.satu({ k: 'jenis', l: 'Jenis data', t: 'pilih', w: 1, kosong: false, o: Master.DATA.map(function (x) { var no = /^(\d+b?)_/.exec(x[1]); return [x[0], (no ? no[1] + '. ' : '') + x[2] + ' — ' + x[1]]; }), def: st.jenis }) +
         '<div class="fld penuh"><label>Berkas CSV</label><input type="file" accept=".csv,text/csv" data-csv class="in"><span class="bantu">Jalankan berurutan 1 → 6; nomor 7 (temuan audit) setelah katalog diimpor. Setiap baris dicocokkan berdasarkan kunci alami, jadi impor ulang (delta-sync sebelum go-live) tidak membuat data ganda.</span></div></form>' +
         '<div class="baris bungkus"><button class="tbl" data-aksi="pindaiData">' + ikon('search') + 'Pindai (dry-run)</button><button class="tbl tbl-utama" data-aksi="imporData">' + ikon('cloud-upload') + 'Impor</button></div>' +
         '<div data-hasil-data class="mt">' + (st.dataHtml || '') + '</div></div></section></div>';
@@ -280,6 +282,7 @@ var Pengguna = {
               if (ok) T('pengguna.resetSandi', { user_id: u.user_id }, { sesudah: [] }).then(function (r) { rec.tutup(); Pengguna.tampilSandi(u.nama, u.username, r.sandi_sementara); }).catch(Toast.galat.bind(Toast));
             });
           } }];
+          if (Sesi.superAdmin() && u.kode_peran !== 'SUPER_ADMIN') it.push({ t: 'Atur akses menu & fitur khusus', ikon: 'shield-check', fn: function () { rec.tutup(); HakKhusus.buka(u); } });
           if (u.terkunci) it.push({ t: 'Buka kunci akun', ikon: 'lock', fn: function () { aksiStatus('BUKA_KUNCI', 'Akun dibuka.'); } });
           if (!saya) it.push(u.aktif === 'TIDAK' ? { t: 'Aktifkan akun', ikon: 'rotate-ccw', fn: function () { aksiStatus('AKTIF', 'Akun diaktifkan.'); } } : { t: 'Nonaktifkan akun', ikon: 'circle-x', bahaya: true, fn: function () {
             Laci.konfirmasi({ judul: 'Nonaktifkan akun?', pesan: esc(u.nama) + ' tidak dapat login dan semua sesinya berakhir. Riwayat tetap tersimpan.', bahaya: true, ya: 'Nonaktifkan' }).then(function (ok) { if (ok) aksiStatus('NONAKTIF', 'Akun dinonaktifkan.'); });
@@ -317,7 +320,7 @@ Router.daftar('pengguna', {
       };
       var tabel = Tabel.pasang($('[data-tabel]', ctx.el), { id: 'pengguna', rows: saring(), klik: function (u) { Pengguna.form(u, d); }, kolom: [
         { k: 'nama', l: 'Nama', f: function (u) { return '<span class="sel-utama">' + esc(u.nama) + '</span><span class="sub">' + esc(u.username) + (u.jabatan ? ' · ' + esc(u.jabatan) : '') + '</span>'; } },
-        { k: 'kode_peran', l: 'Peran', f: function (u) { return esc(namaPeran[u.kode_peran] || u.kode_peran); } },
+        { k: 'kode_peran', l: 'Peran', f: function (u) { return esc(namaPeran[u.kode_peran] || u.kode_peran) + (u.hak_khusus ? ' <span class="lencana" title="Akses menu/fitur dibatasi khusus untuk akun ini">' + ikon('shield-check', 'ik-s') + 'khusus</span>' : ''); } },
         { k: 'cakupan', l: 'Cakupan', urut: false, f: function (u) { return esc(Pengguna.teksCakupan(u.cakupan)); } },
         { k: 'login_terakhir', l: 'Login terakhir', kls: 'sembunyi-m', f: function (u) { return u.login_terakhir ? '<span class="nowrap">' + tglJam(u.login_terakhir) + '</span>' : '<span class="redup">belum</span>'; } },
         { k: 'aktif', l: 'Status', f: Pengguna.status }
@@ -424,9 +427,11 @@ Router.daftar('audit', {
 
 /* ============================ PENGATURAN ============================ */
 var Pengaturan = {
-  TAB: [['umum', 'Umum', 'sliders-horizontal'], ['notifikasi', 'Notifikasi', 'bell'], ['kelaiklautan', 'Matriks Kelaiklautan', 'gauge'], ['checklist', 'Template Checklist', 'list-checks'], ['sistem', 'Sistem', 'server']],
-  KELOMPOK: { UMUM: 'Umum & tampilan', STATUS: 'Status dokumen', TEMUAN: 'Batas waktu temuan', KRU: 'Kru', KEAMANAN: 'Keamanan login', LAINNYA: 'Lainnya' },
-  JENIS: [['SERTIFIKAT_KAPAL', 'Sertifikat Kapal', '07.00 WIT'], ['DOKUMEN_KRU', 'Dokumen Kru (sertifikat, PKL, buku pelaut)', '07.15 WIT'], ['TEMUAN', 'Temuan & tindak lanjut', '07.30 WIT']],
+  TAB: [['umum', 'Umum', 'sliders-horizontal'], ['notifikasi', 'Notifikasi', 'bell'], ['kelaiklautan', 'Matriks Kelaiklautan', 'gauge'], ['checklist', 'Template Checklist', 'list-checks'], ['dokkru', 'Dokumen Kru Wajib', 'book-user'], ['sistem', 'Sistem', 'server']],
+  KELOMPOK: { UMUM: 'Umum & tampilan', STATUS: 'Status dokumen', TEMUAN: 'Temuan (batas waktu & register bersama)', KRU: 'Kru', INVENTARIS: 'Inventaris & peralatan', OPERASIONAL: 'Operasional & BBM (sinkron aplikasi operasional)', KEAMANAN: 'Keamanan login', LAINNYA: 'Lainnya' },
+  JENIS: [['SERTIFIKAT_KAPAL', 'Sertifikat Kapal', '07.00 WIT'], ['DOKUMEN_KRU', 'Dokumen Kru (sertifikat, PKL, buku pelaut)', '07.15 WIT'], ['TEMUAN', 'Temuan & tindak lanjut', '07.30 WIT'],
+    ['INVENTARIS', 'Inventaris & peralatan', 'Senin 07.45 WIT'], ['OPERASIONAL', 'Anomali konsumsi BBM', 'Setelah sinkron'],
+    ['REKAP_BULANAN', 'Rekap bulanan: sertifikat kapal & dokumen kru yang berakhir bulan depan', 'Tgl 28, 07.00 WIT']],
   tabs: function () { return Pengaturan.TAB.filter(function (t) { return t[0] !== 'sistem' || Sesi.superAdmin(); }); },
   field: function (r, boleh) {
     var t = { yatidak: 'saklar', angka: 'angka', json: 'panjang', email: 'teks', hp: 'teks' }[r.tipe] || 'teks';
@@ -451,6 +456,7 @@ Router.daftar('pengaturan', {
     if (t === 'notifikasi') return [['konfig.list', {}], ['notif.antrean', {}]].concat(Sesi.superAdmin && Sesi.superAdmin() ? [['rahasia.status', {}]] : []);
     if (t === 'kelaiklautan') return [['matriks.list', {}]];
     if (t === 'checklist') return [['template.list', {}]];
+    if (t === 'dokkru') return [['kru.wajibMatriks', {}]];
     if (t === 'sistem') return [['sistem.info', {}]];
     return [['konfig.list', {}]];
   },
@@ -488,12 +494,12 @@ Router.daftar('pengaturan', {
       var jenis = Admin.json(nilai.NOTIF_JENIS) || {};
       var token = rah && rah.rows.filter(function (r) { return r.kunci === 'FONNTE_TOKEN'; })[0];
       ctx.el.innerHTML = kepala + '<form novalidate data-konfig>' +
-        '<section class="kartu mb"><div class="kartu-kepala"><h3>' + ikon('bell') + 'Saklar & jadwal</h3><span class="redup kecil">Sekali di H-30, H-14, H-7; setiap hari bila sisa &lt; 7 hari atau sudah lewat</span></div><div class="kartu-isi">' +
-          Form.html(['NOTIF_EMAIL_AKTIF', 'NOTIF_WA_AKTIF', 'NOTIF_TAHAP', 'NOTIF_HARIAN_DI_BAWAH', 'NOTIF_TEMUAN_BELUM_TL_HARI'].map(fld).filter(Boolean), nilai) + '</div></section>' +
+        '<section class="kartu mb"><div class="kartu-kepala"><h3>' + ikon('bell') + 'Saklar & jadwal</h3><span class="redup kecil">Pengingat paling awal 30 hari: sekali di H-30, H-14, H-7; setiap hari bila sisa &lt; 7 hari atau sudah lewat. Rekap bulanan dikirim tiap tanggal 28</span></div><div class="kartu-isi">' +
+          Form.html(['NOTIF_EMAIL_AKTIF', 'NOTIF_WA_AKTIF', 'NOTIF_TAHAP', 'NOTIF_HARIAN_DI_BAWAH', 'NOTIF_TEMUAN_BELUM_TL_HARI', 'REKAP_BULANAN_AKTIF', 'REKAP_BULANAN_TANGGAL', 'REKAP_BULANAN_ISI'].map(fld).filter(Boolean), nilai) + '</div></section>' +
         '<section class="kartu mb"><div class="kartu-kepala"><h3>' + ikon('send') + 'Laporan otomatis per jenis</h3></div><div class="kartu-isi">' +
           '<div class="tabel-wadah m-polos"><table class="tb tb-padat kartu-m"><thead><tr><th>Jenis laporan</th><th>Jadwal</th><th class="tengah">Email</th><th class="tengah">WhatsApp</th><th>Penerima email</th><th>Nomor WhatsApp</th>' + (boleh ? '<th></th>' : '') + '</tr></thead><tbody>' +
           Pengaturan.JENIS.map(function (j) {
-            var m = jenis[j[0]] || { email: true, wa: false }, ke = { SERTIFIKAT_KAPAL: 'SERTIFIKAT_KAPAL', DOKUMEN_KRU: 'DOKUMEN_KRU', TEMUAN: 'TEMUAN' }[j[0]];
+            var m = jenis[j[0]] || { email: true, wa: j[0] === 'REKAP_BULANAN' }, ke = j[0];
             return '<tr><td data-l="Jenis"><b>' + esc(j[1]) + '</b></td><td data-l="Jadwal">' + esc(j[2]) + '</td>' +
               '<td class="tengah" data-l="Email"><input type="checkbox" data-kanal="' + j[0] + '|email"' + (m.email !== false ? ' checked' : '') + (boleh ? '' : ' disabled') + '></td>' +
               '<td class="tengah" data-l="WhatsApp"><input type="checkbox" data-kanal="' + j[0] + '|wa"' + (m.wa ? ' checked' : '') + (boleh ? '' : ' disabled') + '></td>' +
@@ -692,19 +698,77 @@ Router.daftar('notifikasi', {
   }
 });
 
-/* ============================ AKUN SAYA ============================ */
+/* ============================ AKUN SAYA (profil, foto, warna) ============================ */
+var Akun = {
+  /** Perkecil foto ke persegi 160 px JPEG agar ringan (< 45 KB teks base64). */
+  kompresFoto: function (file) {
+    return new Promise(function (ok, gagal) {
+      if (!/^image\//.test(file.type)) { gagal(new Error('Pilih berkas gambar (JPG/PNG).')); return; }
+      var img = new Image(), url = URL.createObjectURL(file);
+      img.onload = function () {
+        var s = Math.min(img.width, img.height), c = document.createElement('canvas'), ukuran = 160, q = 0.85, hasil;
+        c.width = c.height = ukuran;
+        c.getContext('2d').drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, ukuran, ukuran);
+        URL.revokeObjectURL(url);
+        do { hasil = c.toDataURL('image/jpeg', q); q -= 0.1; } while (hasil.length > 44000 && q > 0.3);
+        if (hasil.length > 45000) gagal(new Error('Foto terlalu besar setelah diperkecil.')); else ok(hasil);
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); gagal(new Error('Gambar tidak dapat dibaca.')); };
+      img.src = url;
+    });
+  },
+  terapkan: function (me) {
+    var b = Sesi.boot; b.me = Object.assign({}, b.me, me); Sesi.terapkanBoot(b);
+    var p = $('.hdr .profil'); if (p) p.innerHTML = avatarHtml(b.me) + '<span class="teks"><b>' + esc(b.me.nama) + '</b><small>' + esc(b.me.peran_nama || b.me.peran) + '</small></span>' + ikon('chevron-down', 'ik-s');
+    Data.isi('auth.boot', {}, b);
+  }
+};
 Router.daftar('akun', {
   judul: 'Akun saya', menu: false, kerangka: 'kartu',
   render: function (ctx) {
-    var me = Sesi.boot.me, b = Sesi.boot;
-    ctx.el.innerHTML = '<div class="kepala-hal"><div><h1>Akun saya</h1><p>Profil, peran, dan cakupan data akun Anda.</p></div></div>' +
-      '<div class="grid g2"><section class="kartu"><div class="kartu-kepala"><h3>' + ikon('user') + 'Profil</h3></div><div class="kartu-isi"><div class="dl">' +
-        [['Nama', me.nama], ['Nama pengguna', me.username], ['Peran', me.peran_nama], ['Jabatan', me.jabatan || '–'], ['Email', me.email || '–']].map(function (x) { return '<div><dt>' + esc(x[0]) + '</dt><dd>' + esc(x[1]) + '</dd></div>'; }).join('') +
-        '</div><div class="baris bungkus mt"><button class="tbl" data-aksi="sandi">' + ikon('key-round') + 'Ganti kata sandi</button><button class="tbl tbl-hantu" data-aksi="keluar" style="color:var(--brick)">' + ikon('log-out') + 'Keluar</button></div></div></section>' +
+    var me = Sesi.boot.me, b = Sesi.boot, pref = me.pref || {}, st = ctx.st;
+    st.foto = st.foto === undefined ? (me.foto || '') : st.foto;
+    st.warna = st.warna || me.warna || '#6B2222';
+    var beranda = (window.MENU_DEF || []).filter(function (m) { return b.menu.indexOf(m.id) >= 0; }).map(function (m) { return [m.id, m.l]; });
+    var custom = !Tema.PRESET.some(function (p) { return p[0] === String(st.warna).toUpperCase(); });
+    ctx.el.innerHTML = '<div class="kepala-hal"><div><h1>Akun saya</h1><p>Profil, foto, warna tampilan, dan cakupan data akun Anda. Warna dan foto ikut tersimpan di akun (berlaku di semua perangkat).</p></div></div>' +
+      '<div class="grid g2" style="align-items:start"><div class="kolom gap-l">' +
+      '<section class="kartu"><div class="kartu-kepala"><h3>' + ikon('user') + 'Profil</h3></div><div class="kartu-isi">' +
+        '<div class="baris gap-l mb profil-foto">' + avatarHtml({ nama: me.nama, foto: st.foto }, 84) + '<div class="kolom" style="gap:6px"><label class="tbl tbl-kecil">' + ikon('camera', 'ik-s') + (st.foto ? 'Ganti foto' : 'Unggah foto') + '<input type="file" accept="image/*" hidden data-ubah="foto"></label>' +
+          (st.foto ? '<button class="tbl tbl-kecil tbl-hantu" data-aksi="hapusFoto">' + ikon('trash-2', 'ik-s') + 'Hapus foto</button>' : '') + '<span class="redup kecil">Dipotong persegi & diperkecil otomatis.</span></div></div>' +
+        '<form novalidate data-profil>' + Form.html([
+          { k: 'nama', l: 'Nama lengkap', w: 1 }, { k: 'jabatan', l: 'Jabatan' }, { k: 'email', l: 'Email', t: 'email', b: 'Dipakai untuk notifikasi & login Google.' }, { k: 'telepon', l: 'No. HP / WhatsApp', t: 'hp' }
+        ], me) + '</form>' +
+        '<div class="dl mt">' + [['Nama pengguna', me.username], ['Peran', me.peran_nama || me.peran], ['Login terakhir', me.login_terakhir ? tglJam(me.login_terakhir) : '–']].map(function (x) { return '<div><dt>' + esc(x[0]) + '</dt><dd>' + esc(x[1] || '–') + '</dd></div>'; }).join('') + '</div></div></section>' +
+      '<section class="kartu"><div class="kartu-kepala"><h3>' + ikon('sliders-horizontal') + 'Warna & tampilan</h3></div><div class="kartu-isi">' +
+        '<div class="fld"><label>Warna utama</label><div class="pilih-warna">' + Tema.PRESET.map(function (p) { return '<button type="button" class="' + (String(st.warna).toUpperCase() === p[0] ? 'aktif' : '') + '" data-aksi="warna" data-v="' + p[0] + '" title="' + esc(p[1]) + '" style="--w:' + p[0] + ';--s:' + p[2] + '"><i></i><span>' + esc(p[1]) + '</span></button>'; }).join('') +
+          '<label class="' + (custom ? 'aktif' : '') + '" title="Warna sendiri"><input type="color" value="' + esc(st.warna) + '" data-ubah="warnaBebas"><span>Warna sendiri</span></label></div></div>' +
+        '<form novalidate data-pref class="mt">' + Form.html([
+          { k: 'padat', t: 'saklar', l: 'Tampilan padat', teks: 'Tabel & kartu lebih rapat (lebih banyak data per layar)' },
+          { k: 'beranda', l: 'Halaman pertama setelah masuk', t: 'pilih', kosong: false, o: beranda, def: pref.beranda || 'dashboard' }
+        ], { padat: pref.padat ? 'YA' : '', beranda: pref.beranda }) + '</form>' +
+        '<p class="redup kecil">Pratinjau langsung diterapkan; klik Simpan agar tersimpan di akun.</p></div></section>' +
+      '<div class="baris"><span class="isi-flex"></span><button class="tbl" data-aksi="batal">Batalkan perubahan</button><button class="tbl tbl-utama" data-aksi="simpan">' + ikon('save') + 'Simpan profil</button></div>' +
+      '</div><div class="kolom gap-l">' +
+      '<section class="kartu"><div class="kartu-kepala"><h3>' + ikon('key-round') + 'Keamanan</h3></div><div class="kartu-isi"><div class="baris bungkus"><button class="tbl" data-aksi="sandi">' + ikon('key-round') + 'Ganti kata sandi</button><button class="tbl tbl-hantu" data-aksi="keluar" style="color:var(--brick)">' + ikon('log-out') + 'Keluar</button></div></div></section>' +
       '<section class="kartu"><div class="kartu-kepala"><h3>' + ikon('ship') + 'Cakupan data</h3><span class="redup kecil">' + (b.cakupan_semua ? 'Semua kapal' : b.kapal.length + ' kapal') + '</span></div><div class="kartu-isi">' +
         (b.kapal.length ? '<div class="chips">' + b.kapal.map(function (k) { return '<span class="pil p-abu">' + esc(k.nama_kapal) + '</span>'; }).join(' ') + '</div>' : '<p class="redup">Belum ada kapal dalam cakupan Anda. Hubungi administrator.</p>') +
-        (b.menu.length ? '' : '<div class="kotak kotak-peringatan mt">' + ikon('lock') + '<div>Peran Anda belum memiliki akses menu apa pun. Hubungi administrator.</div></div>') + '</div></section></div>';
+        (b.menu.length ? '' : '<div class="kotak kotak-peringatan mt">' + ikon('lock') + '<div>Peran Anda belum memiliki akses menu apa pun. Hubungi administrator.</div></div>') + '</div></section></div></div>';
+    var pratinjau = function () { var x = Form.baca($('[data-pref]', ctx.el)); Tema.terapkan(st.warna, { padat: x.padat === 'YA' }); };
     ctx.aksi.sandi = function () { Layar.modalGantiSandi(); };
     ctx.aksi.keluar = function () { Layar.keluar(); };
+    ctx.aksi.foto = function (el) { var f = el.files[0]; if (!f) return; Akun.kompresFoto(f).then(function (u) { st.foto = u; ctx.muatUlang(); }).catch(Toast.galat.bind(Toast)); };
+    ctx.aksi.hapusFoto = function () { st.foto = ''; ctx.muatUlang(); };
+    ctx.aksi.warna = function (el) { st.warna = el.getAttribute('data-v'); $$('.pilih-warna .aktif', ctx.el).forEach(function (x) { x.classList.remove('aktif'); }); el.classList.add('aktif'); pratinjau(); };
+    ctx.aksi.warnaBebas = function (el) { st.warna = el.value.toUpperCase(); $$('.pilih-warna .aktif', ctx.el).forEach(function (x) { x.classList.remove('aktif'); }); el.parentNode.classList.add('aktif'); pratinjau(); };
+    ctx.aksi.padat = pratinjau;
+    $('[data-pref]', ctx.el).addEventListener('change', pratinjau);
+    ctx.aksi.batal = function () { delete st.foto; delete st.warna; Tema.terapkan(me.warna, me.pref); ctx.muatUlang(); };
+    ctx.aksi.simpan = function (btn) {
+      var f = $('[data-profil]', ctx.el); if (!Form.cekWajib(f)) return; var x = Form.baca(f), pr = Form.baca($('[data-pref]', ctx.el));
+      var data = { nama: x.nama, jabatan: x.jabatan, email: x.email, telepon: x.telepon, foto: st.foto, warna: st.warna === '#6B2222' ? '' : st.warna, pref: { mode: pref.mode || 'auto', padat: pr.padat === 'YA', beranda: pr.beranda } };
+      sibuk(btn, T('auth.profilSimpan', { data: data })).then(function (r) { Akun.terapkan(r.me); delete st.foto; delete st.warna; Toast.ok('Profil tersimpan.'); ctx.muatUlang(); })
+        .catch(function (er) { if (!Form.galat(f, er)) Toast.galat(er); });
+    };
   }
 });

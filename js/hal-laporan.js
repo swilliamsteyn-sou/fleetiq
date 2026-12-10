@@ -1,4 +1,4 @@
-/* FLEETIQ — Laporan: 8 laporan siap ekspor (PDF/cetak ber-QR, Excel, Word, CSV, teks WhatsApp).
+/* FLEETIQ — Laporan: 14 laporan siap ekspor (PDF/cetak ber-QR, Excel, Word, CSV, teks WhatsApp).
  * Satu baca per laporan (seluruh cakupan pengguna). Filter wilayah/kapal/status/periode dijalankan di klien:
  * ubah filter = 0 panggilan. Hanya periode Kepatuhan Tindak Lanjut dan kapal Riwayat Kapal yang dihitung server. */
 'use strict';
@@ -157,6 +157,95 @@ var Laporan = {
         { k: 'status', l: 'Status', f: function (r) { return pil('inspeksi', r.status); }, x: function (r) { return LABEL.inspeksi[r.status] || r.status; } }
       ]
     },
+    safe_manning: {
+      ikon: 'shield-check', desc: 'Jumlah awak on board dan ijazah dibandingkan Safe Manning Certificate setiap kapal.',
+      filter: function (q) { return [pilihFilter('status', 'Status', [['OK', 'Memenuhi'], ['KURANG', 'Kurang orang'], ['IJAZAH', 'Ijazah kurang'], ['NA', 'Belum ada Safe Manning']], q.status)]; },
+      st: function (e) { return !e ? 'NA' : e.kurang ? 'KURANG' : e.ijazah_kurang ? 'IJAZAH' : 'OK'; },
+      baris: function (d, q) { var L = Laporan.J.safe_manning; return d.rows.filter(function (r) { return Laporan.lolosKapal(r.kapal_id, q) && (!q.status || L.st(r.evaluasi) === q.status); }); },
+      kpi: function (rows) { var ada = rows.filter(function (r) { return r.evaluasi; }); return [['Kapal ber-Safe Manning', ada.length + '/' + rows.length, ''], ['Memenuhi', hitung(ada, function (r) { return r.evaluasi.patuh; }), 'laik'], ['Posisi kosong', ada.reduce(function (n, r) { return n + r.evaluasi.kurang; }, 0), 'tidak'], ['Ijazah di bawah minimum', ada.reduce(function (n, r) { return n + r.evaluasi.ijazah_kurang; }, 0), 'syarat']]; },
+      kolom: [
+        { k: 'nama_kapal', l: 'Kapal', f: function (r) { return '<span class="sel-utama">' + esc(r.nama_kapal) + '</span>'; } },
+        { k: 'nomor', l: 'No. Safe Manning', nilai: function (r) { return r.evaluasi ? r.evaluasi.sm.nomor_dokumen : ''; }, f: function (r) { return r.evaluasi ? esc(r.evaluasi.sm.nomor_dokumen) + '<span class="sub">s.d. ' + tgl(r.evaluasi.sm.tgl_kedaluwarsa) + '</span>' : '<span class="redup">Belum ada</span>'; }, x: function (r) { return r.evaluasi ? r.evaluasi.sm.nomor_dokumen + ' (s.d. ' + r.evaluasi.sm.tgl_kedaluwarsa + ')' : 'Belum ada'; } },
+        { k: 'min', l: 'Minimum', kls: 'angka', nilai: function (r) { return r.evaluasi ? r.evaluasi.jumlah_minimum : -1; }, f: function (r) { return r.evaluasi ? r.evaluasi.jumlah_minimum : '–'; }, x: function (r) { return r.evaluasi ? r.evaluasi.jumlah_minimum : ''; } },
+        { k: 'onboard', l: 'On board', kls: 'angka', nilai: function (r) { return r.evaluasi ? r.evaluasi.jumlah_onboard : -1; }, f: function (r) { return r.evaluasi ? r.evaluasi.jumlah_onboard : '–'; }, x: function (r) { return r.evaluasi ? r.evaluasi.jumlah_onboard : ''; } },
+        { k: 'kurang', l: 'Posisi kosong', kls: 'angka', nilai: function (r) { return r.evaluasi ? r.evaluasi.kurang : -1; }, f: function (r) { return r.evaluasi ? r.evaluasi.kurang : '–'; }, x: function (r) { return r.evaluasi ? r.evaluasi.kurang : ''; } },
+        { k: 'ijazah', l: 'Ijazah kurang', kls: 'angka', nilai: function (r) { return r.evaluasi ? r.evaluasi.ijazah_kurang : -1; }, f: function (r) { return r.evaluasi ? r.evaluasi.ijazah_kurang : '–'; }, x: function (r) { return r.evaluasi ? r.evaluasi.ijazah_kurang : ''; } },
+        { k: 'status', l: 'Status', nilai: function (r) { return Laporan.J.safe_manning.st(r.evaluasi); }, f: function (r) { var s = Laporan.J.safe_manning.st(r.evaluasi); return s === 'NA' ? '<span class="pil p-abu">Belum ada</span>' : pil('sm', s); }, x: function (r) { var s = Laporan.J.safe_manning.st(r.evaluasi); return s === 'NA' ? 'Belum ada' : LABEL.sm[s]; } }
+      ],
+      tambahan: function (d, q) {
+        var rows = [];
+        Laporan.J.safe_manning.baris(d, q).forEach(function (r) { if (r.evaluasi) r.evaluasi.baris.forEach(function (b) { rows.push(Object.assign({ nama_kapal: r.nama_kapal }, b)); }); });
+        return [{ judul: 'Rincian per jabatan Safe Manning', rows: rows, kolom: [
+          { k: 'nama_kapal', l: 'Kapal', f: function (r) { return esc(namaKapalPendek(r.nama_kapal)); } },
+          { k: 'label', l: 'Jabatan', f: function (r) { return '<b>' + esc(r.label) + '</b>' + (r.uraian_dokumen ? '<span class="sub">' + esc(r.uraian_dokumen) + '</span>' : ''); } },
+          { k: 'ijazah_label', l: 'Ijazah minimum', f: function (r) { return esc(r.ijazah_label || '–') + (r.ijazah_sumber === 'SARAN' ? ' <span class="lencana">saran</span>' : ''); }, x: function (r) { return (r.ijazah_label || '') + (r.ijazah_sumber === 'SARAN' ? ' (saran)' : ''); } },
+          { k: 'jumlah_minimum', l: 'Min', kls: 'angka' }, { k: 'terisi', l: 'Terisi', kls: 'angka' }, { k: 'memenuhi', l: 'Memenuhi ijazah', kls: 'angka' },
+          { k: 'kru', l: 'Kru', urut: false, f: function (r) { return esc(r.kru.map(function (c) { return c.nama + (c.ok ? '' : ' (' + c.alasan + ')'); }).join(', ')); }, x: function (r) { return r.kru.map(function (c) { return c.nama + (c.ok ? '' : ' (' + c.alasan + ')'); }).join(', '); } },
+          { k: 'status', l: 'Status', f: function (r) { return pil('sm', r.status); }, x: function (r) { return LABEL.sm[r.status]; } }] }];
+      }
+    },
+    inventaris: {
+      ikon: 'package', desc: 'Kesiapan peralatan keselamatan, navigasi, pemadam, radio per kapal: kondisi, kedaluwarsa, dan servis.',
+      filter: function (q) { return [pilihFilter('status', 'Kesiapan', [['SIAP', 'Siap'], ['PERHATIAN', 'Perlu perhatian'], ['TIDAK_SIAP', 'Tidak siap']], q.status), pilihFilter('kategori_inv', 'Kategori', opsiLabel('kategori_inv'), q.kategori_inv),
+        '<label class="cek" style="align-self:end;padding-bottom:9px"><input type="checkbox" name="kritis" data-ubah="cek"' + (q.kritis ? ' checked' : '') + '> Kritis saja</label>']; },
+      baris: function (d, q) { return d.rows.filter(function (r) {
+        if (!Laporan.lolosKapal(r.kapal_id, q)) return false; if (q.kategori_inv && r.kategori !== q.kategori_inv) return false; if (q.kritis && !r.kritis) return false;
+        if (q.status === 'SIAP' && !(r.siap && !r.masalah.length)) return false; if (q.status === 'PERHATIAN' && !(r.siap && r.masalah.length)) return false; if (q.status === 'TIDAK_SIAP' && r.siap) return false;
+        return true; }); },
+      kpi: function (rows) { return [['Item', rows.length, ''], ['Siap', hitung(rows, function (r) { return r.siap && !r.masalah.length; }), 'laik'], ['Perlu perhatian', hitung(rows, function (r) { return r.siap && r.masalah.length; }), 'syarat'], ['Tidak siap', hitung(rows, function (r) { return !r.siap; }), 'tidak']]; },
+      kolom: function () { return Inventaris.kolom().map(function (c) {
+        var x = { nama: function (r) { return r.nama + (r.kritis ? ' (kritis)' : ''); }, kondisi: function (r) { return LABEL.kondisi_inv[r.kondisi] || r.kondisi; }, siap: function (r) { return (r.siap ? (r.masalah.length ? 'Perlu perhatian' : 'Siap') : 'Tidak siap') + (r.masalah.length ? ': ' + r.masalah.join(', ') : ''); } }[c.k];
+        return x ? Object.assign({}, c, { x: x }) : c; }); },
+      tambahan: function (d, q) {
+        return [{ judul: 'Kesiapan per kapal', rows: d.ringkas.filter(function (r) { return Laporan.lolosKapal(r.kapal_id, q); }), kolom: [
+          { k: 'nama_kapal', l: 'Kapal' },
+          { k: 'persen', l: 'Kesiapan', kls: 'angka', nilai: function (r) { return r.kesiapan ? r.kesiapan.persen : -1; }, f: function (r) { return r.kesiapan ? persen(r.kesiapan.persen) : 'NA'; }, x: function (r) { return r.kesiapan ? r.kesiapan.persen : 'NA'; } },
+          { k: 'kritis', l: 'Kritis tidak siap', kls: 'angka', nilai: function (r) { return r.kesiapan ? r.kesiapan.kritis_tidak_siap : -1; }, f: function (r) { return r.kesiapan ? r.kesiapan.kritis_tidak_siap : '–'; }, x: function (r) { return r.kesiapan ? r.kesiapan.kritis_tidak_siap : ''; } },
+          { k: 'kurang', l: 'Kurang dari minimal', urut: false, f: function (r) { return r.kesiapan ? esc(r.kesiapan.kurang.map(function (k) { return k.nama + ' ' + k.siap + '/' + k.minimal; }).join(', ')) : ''; }, x: function (r) { return r.kesiapan ? r.kesiapan.kurang.map(function (k) { return k.nama + ' ' + k.siap + '/' + k.minimal; }).join(', ') : ''; } }] }];
+      }
+    },
+    pengadaan: {
+      ikon: 'send', desc: 'Kebutuhan pengadaan dari inventaris, temuan, perawatan, dan docking beserta statusnya.', periode: 1,
+      filter: function (q) { return [pilihFilter('status', 'Status', opsiLabel('pengadaan'), q.status), pilihFilter('prioritas', 'Prioritas', opsiLabel('prioritas'), q.prioritas)]; },
+      baris: function (d, q) { return d.rows.filter(function (r) { return Laporan.lolosKapal(r.kapal_id, q) && Laporan.periode(r.tgl_diajukan, q) && (!q.status || r.status === q.status) && (!q.prioritas || r.prioritas === q.prioritas); }); },
+      kpi: function (rows) { var j = rows.filter(function (r) { return ['DITERIMA', 'BATAL'].indexOf(r.status) < 0; }); return [['Berjalan', j.length, ''], ['Prioritas tinggi', hitung(j, function (r) { return r.prioritas === 'TINGGI'; }), 'tidak'], ['Diterima', hitung(rows, function (r) { return r.status === 'DITERIMA'; }), 'laik'], ['Perkiraan biaya berjalan', F2.rupiah(j.reduce(function (n, r) { return n + (Number(r.perkiraan_biaya) || 0); }, 0)), '']]; },
+      kolom: function () { return Inventaris.kolomPengadaan().map(function (c) {
+        var x = { uraian: function (r) { return r.uraian + ' [' + r.pengadaan_id + ', ' + r.sumber + (r.ref_id ? ' ' + r.ref_id : '') + ']'; }, jumlah: function (r) { return r.jumlah + ' ' + (r.satuan || ''); }, prioritas: function (r) { return LABEL.prioritas[r.prioritas]; }, status: function (r) { return LABEL.pengadaan[r.status] || r.status; } }[c.k];
+        return x ? Object.assign({}, c, { x: x }) : c; }); }
+    },
+    perbaikan: {
+      ikon: 'wrench', desc: 'Perbaikan kerusakan (terhubung ke temuan), kegiatan perawatan, dan rencana perawatan yang terlambat.', periode: 1,
+      filter: function (q) { return [pilihFilter('status', 'Status', opsiLabel('perbaikan'), q.status), pilihFilter('lokasi', 'Dikerjakan di', opsiLabel('lokasi_prb'), q.lokasi)]; },
+      baris: function (d, q) { return d.rows.filter(function (r) { return Laporan.lolosKapal(r.kapal_id, q) && Laporan.periode(r.tgl_diajukan, q) && (!q.status || r.status === q.status) && (!q.lokasi || r.lokasi === q.lokasi); }); },
+      kpi: function (rows) { var sel = rows.filter(function (r) { return r.status === 'SELESAI' && r.umur != null; }); return [['Perbaikan', rows.length, ''], ['Berjalan', hitung(rows, function (r) { return ['SELESAI', 'DIBATALKAN'].indexOf(r.status) < 0; }), 'syarat'], ['Selesai', sel.length, 'laik'], ['Rata-rata lama (hari)', sel.length ? angka(sel.reduce(function (n, r) { return n + r.umur; }, 0) / sel.length) : '–', '']]; },
+      kolom: function () { return Perawatan.kolomPerbaikan().map(function (c) {
+        var x = { uraian_kerusakan: function (r) { return r.uraian_kerusakan + (r.peralatan ? ' [' + r.peralatan + ']' : ''); }, lokasi: function (r) { return LABEL.lokasi_prb[r.lokasi] || r.lokasi; }, status: function (r) { return LABEL.perbaikan[r.status] + (r.hasil ? ': ' + r.hasil : ''); } }[c.k];
+        return x ? Object.assign({}, c, { x: x }) : c; }); },
+      tambahan: function (d, q) {
+        return [{ judul: 'Rencana perawatan terlambat', rows: d.rencana_terlambat.filter(function (r) { return Laporan.lolosKapal(r.kapal_id, q); }), kolom: Perawatan.kolomRencana().map(function (c) { return c.k === 'status' ? Object.assign({}, c, { x: function () { return 'Terlambat'; } }) : c; }) },
+          { judul: 'Kegiatan perawatan', rows: d.kegiatan.filter(function (r) { return Laporan.lolosKapal(r.kapal_id, q) && Laporan.periode(r.tgl_selesai, q); }), kolom: Perawatan.kolomKegiatan().map(function (c) { return c.k === 'peralatan' ? Object.assign({}, c, { x: function (r) { return (r.peralatan || '') + ': ' + r.uraian; } }) : c; }) }];
+      }
+    },
+    docking: {
+      ikon: 'anchor', desc: 'Status docking setiap kapal, progres pekerjaan galangan, lama di dok, dan rekomendasi sea trial terbuka.',
+      filter: function (q) { return [pilihFilter('status', 'Status', opsiLabel('docking'), q.status)]; },
+      baris: function (d, q) { return d.rows.filter(function (r) { return Laporan.lolosKapal(r.kapal_id, q) && (!q.status || r.status === q.status); }); },
+      kpi: function (rows, d, q) { return [['Docking', rows.length, ''], ['Berjalan', hitung(rows, function (r) { return ['SELESAI', 'BATAL', 'RENCANA'].indexOf(r.status) < 0; }), 'syarat'], ['Selesai', hitung(rows, function (r) { return r.status === 'SELESAI'; }), 'laik'], ['Sea trial terbuka', d.sea_trial.filter(function (r) { return Laporan.lolosKapal(r.kapal_id, q); }).length, 'tidak']]; },
+      kolom: function () { return Docking.kolom().map(function (c) {
+        var x = { nama_kapal: function (r) { return r.nama_kapal + ' (' + r.docking_id + ', ' + (LABEL.jenis_dck[r.jenis] || r.jenis) + ')'; }, tgl_naik_dok: function (r) { return r.tgl_naik_dok ? r.tgl_naik_dok + ' s.d. ' + (r.tgl_turun_dok || '…') + (r.lama_dok != null ? ' (' + r.lama_dok + ' hari)' : '') : 'Rencana ' + r.tgl_rencana_naik; }, progres_persen: function (r) { return (r.progres_persen || 0) + '% (' + r.pekerjaan_selesai + '/' + r.jumlah_pekerjaan + ')'; }, status: function (r) { return LABEL.docking[r.status]; } }[c.k];
+        return x ? Object.assign({}, c, { x: x }) : c; }); },
+      tambahan: function (d, q) {
+        return [{ judul: 'Rekomendasi sea trial terbuka', rows: d.sea_trial.filter(function (r) { return Laporan.lolosKapal(r.kapal_id, q); }), kolom: [
+          { k: 'nama_kapal', l: 'Kapal' }, { k: 'tanggal', l: 'Tanggal', f: function (r) { return tgl(r.tanggal); } }, { k: 'item_uji', l: 'Item uji' }, { k: 'rekomendasi', l: 'Rekomendasi' }, { k: 'temuan_id', l: 'Temuan' }] }];
+      }
+    },
+    operasional: {
+      ikon: 'fuel', desc: 'Trip, penumpang, kendaraan, jam mesin, dan konsumsi BBM per kapal (L/jam, L/NM) serta anomali konsumsi.', periode: 'server',
+      baris: function (d, q) { return d.kapal.filter(function (r) { return Laporan.lolosKapal(r.kapal_id, q); }); },
+      kpi: function (rows) { var s = function (k) { return rows.reduce(function (n, r) { return n + (Number(r[k]) || 0); }, 0); }; return [['Trip', angka(s('trip'), 0), ''], ['Penumpang', angka(s('penumpang'), 0), ''], ['Kendaraan', angka(s('kendaraan'), 0), ''], ['BBM terpakai (L)', angka(s('konsumsi'), 0), '']]; },
+      kolom: function () { return Ops.kolomKapal().map(function (c) { return c.k === 'nama_kapal' ? Object.assign({}, c, { x: function (r) { return r.nama_kapal; } }) : c.k === 'rob_akhir' ? Object.assign({}, c, { x: function (r) { return r.rob_akhir == null ? '' : r.rob_akhir; } }) : c; }); },
+      tambahan: function (d, q) { return [{ judul: 'Anomali konsumsi BBM', rows: d.anomali.filter(function (r) { return Laporan.lolosKapal(r.kapal_id, q); }), kolom: Ops.kolomAnomali() }]; }
+    },
     riwayat_kapal: {
       ikon: 'history', desc: 'Riwayat lengkap satu kapal: data kapal, kelaiklautan, sertifikat, inspeksi, temuan, dan linimasa kejadian.', satuKapal: 1
     }
@@ -228,7 +317,7 @@ var Laporan = {
 
 /* ---------------- Halaman Laporan: #/laporan (daftar) dan #/laporan/<jenis>?filter… ---------------- */
 Router.daftar('laporan', {
-  judul: function (ctx) { var j = ctx.param[0]; return j ? 'Laporan · ' + ({ sertifikat_armada: 'Sertifikat Armada', dokumen_kru: 'Dokumen Kru', buku_pelaut: 'Buku Pelaut', temuan: 'Temuan', kepatuhan_tl: 'Kepatuhan TL', kelaiklautan: 'Kelaiklautan', inspeksi_rekap: 'Rekap Inspeksi', riwayat_kapal: 'Riwayat Kapal' }[j] || j) : 'Laporan'; },
+  judul: function (ctx) { var j = ctx.param[0]; return j ? 'Laporan · ' + ({ sertifikat_armada: 'Sertifikat Armada', dokumen_kru: 'Dokumen Kru', buku_pelaut: 'Buku Pelaut', temuan: 'Temuan', kepatuhan_tl: 'Kepatuhan TL', kelaiklautan: 'Kelaiklautan', inspeksi_rekap: 'Rekap Inspeksi', safe_manning: 'Safe Manning', inventaris: 'Inventaris', pengadaan: 'Pengadaan', perbaikan: 'Perbaikan', docking: 'Docking', operasional: 'Operasional', riwayat_kapal: 'Riwayat Kapal' }[j] || j) : 'Laporan'; },
   kerangka: 'tabel',
   muat: function (q, param) {
     var j = param && param[0]; if (!j || !Laporan.J[j]) return [['laporan.daftar', {}]];

@@ -1,0 +1,91 @@
+kode_jenis,nama,kategori,satuan,punya_masa_berlaku,interval_servis_bulan,wajib_minimal_per_kapal,kritis,regulasi,catatan,aturan_jumlah,dasar_standar
+INV-LJD,Baju penolong (life jacket) dewasa,KESELAMATAN,buah,TIDAK,,,YA,SOLAS III/7.2; PM 25/2015,Jumlah sesuai kapasitas orang di Sertifikat Keselamatan + cadangan,ORANG*1.05,"Satu untuk setiap orang di kapal (penumpang + awak) ditambah 5% cadangan (SOLAS III/7.2.1, III/22.2). PM 62/2019 mensyaratkan 110% kapasitas penumpang: pakai angka yang lebih besar."
+INV-LJA,Baju penolong anak / bayi,KESELAMATAN,buah,TIDAK,,,YA,SOLAS III/7.2,Minimal 10% dari jumlah penumpang (kapal penumpang),PENUMPANG*0.1,Baju penolong anak minimal 10% dari jumlah penumpang (SOLAS III/7.2.1.3; PM 62/2019).
+INV-LJL,Lampu baju penolong,KESELAMATAN,buah,YA,,,TIDAK,LSA Code 2.2.3,Masa berlaku baterai,ORANG*1.05,Setiap baju penolong dilengkapi lampu (LSA Code 2.2.3).
+INV-LBL,Pelampung penolong (lifebuoy) dengan lampu,KESELAMATAN,buah,TIDAK,,,YA,SOLAS III/7.1; LSA Code 2.1,Lampu menyala sendiri; cek baterai,LOA<60:4;LOA<120:6;LOA<180:9;12,"Separuh dari total pelampung (8 untuk LOA < 60 m, 12 untuk 60–120 m) dilengkapi lampu menyala sendiri (SOLAS III/22.1, III/7.1.3)."
+INV-LBS,Pelampung penolong dengan asap (MOB),KESELAMATAN,buah,YA,,,YA,SOLAS III/7.1.3,Sinyal asap punya masa berlaku,2,"Minimal 2 pelampung dengan lampu & isyarat asap, mudah dilepas dari anjungan (SOLAS III/7.1.3)."
+INV-LBT,Pelampung penolong dengan tali,KESELAMATAN,buah,TIDAK,,,TIDAK,SOLAS III/7.1.2,,2,Minimal 1 pelampung bertali apung (≥ 30 m) di setiap sisi kapal (SOLAS III/7.1.2).
+INV-LFR,Rakit penolong kembung (liferaft),KESELAMATAN,unit,TIDAK,12,,YA,SOLAS III/20.8; LSA Code 4.2,Servis tahunan di stasiun servis yang disetujui,,Kapasitas total rakit sesuai Sertifikat Keselamatan (Record of Equipment). Isi standar per kapal.
+INV-HRU,Hydrostatic release unit (HRU) liferaft,KESELAMATAN,unit,YA,,,YA,SOLAS III/13.4; LSA Code 4.1.6,Masa berlaku 2 tahun (disposable),,Satu untuk setiap rakit yang dipasang free-float (SOLAS III/13.4). Samakan dengan jumlah rakit.
+INV-MES,Marine evacuation system (MES),KESELAMATAN,unit,TIDAK,12,,YA,SOLAS III/20.8,,,
+INV-RCB,Sekoci penyelamat (rescue boat),KESELAMATAN,unit,TIDAK,12,,YA,SOLAS III/21.2; LSA Code 5.1,"Pemeriksaan & uji tahunan, mesin dijalankan mingguan",1,Kapal penumpang membawa minimal 1 sekoci penyelamat (rescue boat) di tiap sisi untuk ≥ 500 GT; ferry kecil minimal 1 (SOLAS III/21.2).
+INV-LBT2,Sekoci penolong (lifeboat),KESELAMATAN,unit,TIDAK,12,,YA,SOLAS III/20; LSA Code 4.4,,,
+INV-DAV,Dewi-dewi & winch peluncur,KESELAMATAN,unit,TIDAK,12,,YA,SOLAS III/20.11,Pemeriksaan tahunan & uji beban 5 tahunan,1,Satu dewi-dewi untuk setiap sekoci penyelamat.
+INV-PRK,Roket parasut (parachute rocket),KESELAMATAN,buah,YA,,,YA,SOLAS III/6.3; LSA Code 3.1,Di anjungan; masa berlaku umumnya 3 tahun,12,Minimal 12 roket parasut di anjungan (SOLAS III/6.3).
+INV-HFL,Cerawat tangan (hand flare),KESELAMATAN,buah,YA,,,TIDAK,LSA Code 3.2,Juga di setiap liferaft,6,"Cerawat tangan (6 per sekoci/rakit, LSA Code 4.1.5 / 5.1.2)."
+INV-SMK,Isyarat asap apung (buoyant smoke),KESELAMATAN,buah,YA,,,TIDAK,LSA Code 3.3,,2,"Isyarat asap apung (2 per sekoci/rakit, LSA Code 4.1.5)."
+INV-LTA,Alat pelempar tali (line throwing appliance),KESELAMATAN,set,YA,,,TIDAK,SOLAS III/18; LSA Code 7.1,,1,Satu alat pelempar tali dengan 4 proyektil (SOLAS III/18).
+INV-IMS,Pakaian cebur (immersion suit) / TPA,KESELAMATAN,buah,TIDAK,,,TIDAK,SOLAS III/7.3; LSA Code 2.3,Untuk awak rescue boat,3,Pakaian cebur / TPA untuk awak sekoci penyelamat (SOLAS III/22.4: minimal 3 per sekoci).
+INV-EPB,EPIRB 406 MHz,RADIO,unit,YA,12,,YA,SOLAS IV/7.1.6,Baterai & HRU punya masa berlaku; uji tahunan & shore-based maintenance,1,Satu EPIRB float-free (SOLAS IV/7.1.6).
+INV-SRT,SART / AIS-SART,RADIO,unit,YA,,,YA,SOLAS III/6.2.2; IV/7.1.3,Satu tiap sisi untuk kapal ≥ 500 GT,2,Minimal satu SART di setiap sisi kapal penumpang (SOLAS III/6.2.2).
+INV-VHP,Radio VHF dua arah GMDSS (portable),RADIO,unit,YA,,,YA,SOLAS III/6.2.1,Baterai primer tersegel punya masa berlaku; 3 unit untuk ≥ 500 GT,3,Minimal 3 radio VHF dua arah GMDSS di kapal penumpang (SOLAS III/6.2.1).
+INV-VHF,Radio VHF DSC tetap,RADIO,unit,TIDAK,12,,YA,SOLAS IV/7.1.1,,1,VHF DSC tetap untuk semua daerah pelayaran (SOLAS IV/7.1.1).
+INV-MFH,Radio MF/HF DSC,RADIO,unit,TIDAK,12,,TIDAK,SOLAS IV/9-10,Sesuai daerah pelayaran (A2/A3),DAERAH=PANTAI|SEMUA_LAUTAN:1;0,"Radio MF/HF DSC wajib bila daerah pelayaran di luar jangkauan VHF pantai (A2/A3, SOLAS IV/9-10)."
+INV-NTX,Penerima NAVTEX,RADIO,unit,TIDAK,,,TIDAK,SOLAS IV/7.1.4,,DAERAH=PANTAI|SEMUA_LAUTAN:1;0,Penerima NAVTEX bila berlayar di wilayah layanan NAVTEX (SOLAS IV/7.1.4).
+INV-RBT,Baterai cadangan radio (reserve source),RADIO,set,TIDAK,12,,TIDAK,SOLAS IV/13,Uji kapasitas berkala,,
+INV-RDR,Radar,NAVIGASI,unit,TIDAK,12,,YA,SOLAS V/19.2.3.2,,1,Radar 9 GHz untuk kapal penumpang berapa pun ukurannya (SOLAS V/19.2.3.2).
+INV-ARP,ARPA / Automatic Radar Plotting Aid,NAVIGASI,unit,TIDAK,,,TIDAK,SOLAS V/19.2.5.5,Kapal ≥ 3.000 GT,GT>=3000:1;0,ARPA untuk kapal ≥ 3.000 GT (SOLAS V/19.2.5.5).
+INV-GPS,GPS / penerima GNSS,NAVIGASI,unit,TIDAK,,,YA,SOLAS V/19.2.1.6,,1,Penerima GNSS (SOLAS V/19.2.1.6).
+INV-AIS,AIS (Automatic Identification System),NAVIGASI,unit,TIDAK,12,,YA,SOLAS V/19.2.4,Uji tahunan (annual performance test),1,AIS kelas A wajib untuk kapal penumpang (SOLAS V/19.2.4; PM 7/2019 tentang pemasangan AIS bagi kapal berbendera Indonesia).
+INV-ECS,Echo sounder / perum gema,NAVIGASI,unit,TIDAK,,,TIDAK,SOLAS V/19.2.3.1,,1,Echo sounder untuk kapal penumpang berapa pun ukurannya (SOLAS V/19.2.3.1).
+INV-MCP,Pedoman magnet (magnetic compass),NAVIGASI,unit,TIDAK,24,,YA,SOLAS V/19.2.1.1,Kalibrasi / deviasi berkala (kartu deviasi),1,Pedoman magnet standar (SOLAS V/19.2.1.1).
+INV-GYR,Pedoman gasing (gyro compass),NAVIGASI,unit,TIDAK,12,,TIDAK,SOLAS V/19.2.5.1,Kapal ≥ 500 GT,GT>=500:1;0,Pedoman gasing untuk kapal ≥ 500 GT (SOLAS V/19.2.5.1).
+INV-SLG,Speed log,NAVIGASI,unit,TIDAK,,,TIDAK,SOLAS V/19.2.5.4,,1,Alat ukur kecepatan & jarak untuk kapal penumpang berapa pun ukurannya (SOLAS V/19.2.3.4).
+INV-VDR,VDR / S-VDR,NAVIGASI,unit,TIDAK,12,,TIDAK,SOLAS V/20,Kapal penumpang: uji tahunan,0,VDR wajib untuk kapal penumpang pelayaran internasional (SOLAS V/20). Isi standar per kapal bila dipasang.
+INV-SLP,Lampu isyarat siang (Aldis),NAVIGASI,unit,TIDAK,,,TIDAK,SOLAS V/19.2.2.2,,1,Lampu isyarat siang (SOLAS V/19.2.2.2).
+INV-LNV,Lampu navigasi & lampu jangkar,NAVIGASI,set,TIDAK,,,YA,COLREG 1972 Bagian C,,1,Satu set lampu navigasi & lampu jangkar sesuai COLREG Bagian C.
+INV-SND,"Alat isyarat bunyi (suling, gong, lonceng)",NAVIGASI,set,TIDAK,,,TIDAK,COLREG 1972 Bagian D,,1,"Suling; lonceng bila LOA ≥ 20 m; gong bila LOA ≥ 100 m (COLREG Bagian D, Lampiran III)."
+INV-BNO,Teropong (binocular),NAVIGASI,buah,TIDAK,,,TIDAK,,,2,Minimal 2 teropong di anjungan (praktik baik; VOTE menyarankan 3).
+INV-BNW,BNWAS (Bridge Navigational Watch Alarm System),NAVIGASI,unit,TIDAK,12,,TIDAK,SOLAS V/19.2.2.3,,1,BNWAS untuk kapal penumpang berapa pun ukurannya (SOLAS V/19.2.2.3).
+INV-RRF,Reflektor radar,NAVIGASI,buah,TIDAK,,,TIDAK,SOLAS V/19.2.1.7; LSA Code 4.1.5,,1,"Reflektor radar (SOLAS V/19.2.1.7, kapal < 150 GT) dan di setiap sekoci/rakit."
+INV-APE,Pemadam api ringan (APAR) portable,PEMADAM,tabung,TIDAK,12,,YA,SOLAS II-2/10.3; FSS Code Ch.4,Isi ulang & uji hidrostatik berkala,,Jumlah & penempatan APAR sesuai Fire Control Plan kapal. Isi standar per kapal.
+INV-APB,Pemadam api beroda / non-portable (45 L),PEMADAM,unit,TIDAK,12,,TIDAK,SOLAS II-2/10.5,,,Sesuai Fire Control Plan (kamar mesin). Isi standar per kapal.
+INV-FHN,Selang pemadam & nozzle,PEMADAM,set,TIDAK,12,,TIDAK,SOLAS II-2/10.2.3,,,Satu selang & nozzle untuk setiap hidran (SOLAS II-2/10.2.3). Isi standar per kapal.
+INV-EFP,Pompa pemadam darurat,PEMADAM,unit,TIDAK,,,YA,SOLAS II-2/10.2.2,Dijalankan mingguan,1,Pompa pemadam darurat (SOLAS II-2/10.2.2.3).
+INV-FPM,Pompa pemadam utama,PEMADAM,unit,TIDAK,,,YA,SOLAS II-2/10.2.2,,GT>=1000:2;1,Kapal penumpang ≥ 1.000 GT minimal 2 pompa pemadam (SOLAS II-2/10.2.2.2).
+INV-CO2,Sistem pemadam tetap (CO2 / lainnya),PEMADAM,sistem,TIDAK,12,,YA,SOLAS II-2/10.4; FSS Code Ch.5,"Pemeriksaan tahunan, cek isi tabung",1,Sistem pemadam tetap kamar mesin (SOLAS II-2/10.4).
+INV-FDA,Sistem deteksi & alarm kebakaran,PEMADAM,sistem,TIDAK,12,,YA,SOLAS II-2/7; FSS Code Ch.9,,1,Sistem deteksi & alarm kebakaran (SOLAS II-2/7).
+INV-FMO,Perlengkapan pemadam kebakaran (fireman's outfit),PEMADAM,set,TIDAK,12,,YA,SOLAS II-2/10.10; FSS Code Ch.3,Termasuk SCBA,2,Minimal 2 perlengkapan pemadam kebakaran (SOLAS II-2/10.10.2).
+INV-SCB,Tabung udara SCBA cadangan,PEMADAM,tabung,TIDAK,12,,TIDAK,FSS Code Ch.3.2.1.2,Uji hidrostatik berkala,4,Minimal 2 tabung cadangan untuk setiap alat bantu pernapasan (FSS Code 3.2.1.2).
+INV-EBD,EEBD (alat bantu pernapasan darurat),PEMADAM,unit,YA,12,,YA,SOLAS II-2/13.3.4; FSS Code Ch.3.2.2,,2,Minimal 2 EEBD di ruang akomodasi dan cadangan (SOLAS II-2/13.3.4).
+INV-ICC,Sambungan internasional ke darat (international shore connection),PEMADAM,set,TIDAK,,,TIDAK,SOLAS II-2/10.2.1.7,,GT>=500:1;0,Sambungan internasional ke darat untuk kapal ≥ 500 GT (SOLAS II-2/10.2.1.7).
+INV-FSD,Fire damper & penutup ventilasi,PEMADAM,set,TIDAK,12,,TIDAK,SOLAS II-2/5.2,,,
+INV-SPR,Sistem sprinkler / drencher,PEMADAM,sistem,TIDAK,12,,TIDAK,SOLAS II-2/10.6; II-2/20,,,"Sprinkler/drencher sesuai safety plan (ruang penumpang & car deck kapal Ro-Ro, SOLAS II-2/20)."
+INV-FBL,Selimut api (fire blanket),PEMADAM,buah,TIDAK,,,TIDAK,,,1,Selimut api di dapur (praktik baik / SMS perusahaan).
+INV-PCT,Peta laut (chart) wilayah operasi,PUBLIKASI,lembar,TIDAK,,,YA,SOLAS V/19.2.1.4; V/27,Edisi terbaru & terkoreksi (rincian di tab Publikasi),,"Peta laut skala terbesar untuk seluruh lintasan, edisi terbaru & terkoreksi (SOLAS V/19.2.1.4, V/27). Rincian per lembar di tab Publikasi."
+INV-PDS,Daftar Suar Indonesia (DSI),PUBLIKASI,buku,TIDAK,,,TIDAK,SOLAS V/27,,1,Daftar Suar Indonesia (SOLAS V/27).
+INV-PKB,Buku Kepanduan Bahari Indonesia,PUBLIKASI,buku,TIDAK,,,TIDAK,SOLAS V/27,,1,Buku Kepanduan Bahari Indonesia (SOLAS V/27).
+INV-PDP,Daftar Pasang Surut,PUBLIKASI,buku,YA,,,TIDAK,SOLAS V/27,Terbit tahunan,1,Daftar Pasang Surut tahun berjalan (SOLAS V/27).
+INV-PBP,Berita Pelaut Indonesia (BPI) / Notice to Mariners,PUBLIKASI,edisi,TIDAK,,,TIDAK,SOLAS V/27,,1,Berita Pelaut Indonesia / Notice to Mariners terbaru (SOLAS V/27).
+INV-PIS,Kode Isyarat Internasional & IAMSAR Vol. III,PUBLIKASI,buku,TIDAK,,,TIDAK,SOLAS V/21; V/7,,1,Kode Isyarat Internasional (SOLAS V/21) & IAMSAR Vol. III (SOLAS V/21.2).
+INV-PSL,SOLAS 1974 (consolidated edition terbaru),PUBLIKASI,buku,TIDAK,,,TIDAK,IMO-SOLAS,,1,Publikasi peraturan yang relevan di atas kapal (GI-SMS-03).
+INV-PMP,MARPOL 73/78 (consolidated edition),PUBLIKASI,buku,TIDAK,,,TIDAK,IMO-MARPOL,,GT>=400:1;0,MARPOL untuk kapal ≥ 400 GT.
+INV-PCR,COLREG 1972 / P2TL,PUBLIKASI,buku,TIDAK,,,TIDAK,COLREG 1972,,1,Aturan pencegahan tubrukan (COLREG 1972).
+INV-PST,STCW 1978 (amandemen terbaru),PUBLIKASI,buku,TIDAK,,,TIDAK,IMO-STCW,,1,STCW untuk rujukan sertifikasi awak.
+INV-PIM,ISM Code,PUBLIKASI,buku,TIDAK,,,TIDAK,IMO-ISM,,1,ISM Code (dokumen SMS).
+INV-PLS,LSA Code & FSS Code,PUBLIKASI,buku,TIDAK,,,TIDAK,IMO-SOLAS,,1,Rujukan perawatan alat keselamatan & pemadam.
+INV-PTM,Training Manual (alat keselamatan),PUBLIKASI,buku,TIDAK,,,YA,SOLAS III/35,,1,Training manual di setiap ruang makan/rekreasi awak & kabin (SOLAS III/35).
+INV-PFT,Fire Training Manual & Fire Safety Operational Booklet,PUBLIKASI,buku,TIDAK,,,YA,SOLAS II-2/15.2.3; II-2/16.2,,1,SOLAS II-2/15.2.3 & II-2/16.2.
+INV-PFP,Fire Control Plan (terpasang & tabung di luar akomodasi),PUBLIKASI,set,TIDAK,,,YA,SOLAS II-2/15.2.4,,1,SOLAS II-2/15.2.4.
+INV-PML,Muster list & instruksi keadaan darurat,PUBLIKASI,set,TIDAK,,,YA,SOLAS III/8; III/37,,1,"SOLAS III/8, III/37."
+INV-PDC,Damage Control Plan & Stability Booklet,PUBLIKASI,set,TIDAK,,,YA,SOLAS II-1/5-1; II-1/19,,1,"SOLAS II-1/5-1, II-1/19 (kapal penumpang)."
+INV-PCS,Cargo Securing Manual (lashing kendaraan),PUBLIKASI,buku,TIDAK,,,TIDAK,SOLAS VI/5.6; VII/5,,1,Kapal Ro-Ro yang memuat kendaraan.
+INV-PSO,SOPEP (Shipboard Oil Pollution Emergency Plan),PUBLIKASI,buku,TIDAK,,,TIDAK,MARPOL Annex I/37,,GT>=400:1;0,SOPEP wajib untuk kapal ≥ 400 GT (MARPOL I/37).
+INV-PGM,Garbage Management Plan & plakat sampah,PUBLIKASI,set,TIDAK,,,TIDAK,MARPOL Annex V/10,,GT>=100:1;0,Garbage Management Plan untuk kapal ≥ 100 GT; plakat untuk kapal ≥ 12 m (MARPOL V/10).
+INV-PGR,Garbage Record Book,PUBLIKASI,buku,TIDAK,,,TIDAK,MARPOL Annex V/10.3,,GT>=400:1;0,Garbage Record Book untuk kapal ≥ 400 GT atau berizin ≥ 15 orang (MARPOL V/10.3).
+INV-POR,Oil Record Book Part I,PUBLIKASI,buku,TIDAK,,,TIDAK,MARPOL Annex I/17,,GT>=400:1;0,Oil Record Book Part I untuk kapal ≥ 400 GT (MARPOL I/17).
+INV-PLD,"Buku harian (log book) dek, mesin & radio/GMDSS",PUBLIKASI,set,TIDAK,,,YA,UU 17/2008 Ps. 141; SOLAS IV/17,,1,Buku harian kapal wajib diisi (UU 17/2008).
+INV-PSM,Manual Sistem Manajemen Keselamatan (SMS) perusahaan,PUBLIKASI,set,TIDAK,,,YA,IMO-ISM; PM 45/2012,,1,Manual SMS perusahaan (ISM Code).
+INV-PMG,Pedoman medis kapal (Ship's Medical Guide),PUBLIKASI,buku,TIDAK,,,TIDAK,MLC 2006 Reg. 4.1,,1,MLC 2006 Reg. 4.1.
+INV-PUU,UU 17/2008 Pelayaran & peraturan pelaksana terkait,PUBLIKASI,set,TIDAK,,,TIDAK,UU 17/2008,,1,Rujukan peraturan nasional.
+INV-ME,Mesin induk,MESIN,unit,TIDAK,,,YA,,Jam kerja & overhaul di modul Perawatan,,
+INV-AE,Mesin bantu / generator,MESIN,unit,TIDAK,,,YA,,,,
+INV-EGN,Generator darurat,MESIN,unit,TIDAK,,,YA,SOLAS II-1/42-43,Dijalankan mingguan,1,Sumber tenaga darurat (SOLAS II-1/42).
+INV-STG,Mesin kemudi (steering gear),MESIN,unit,TIDAK,,,YA,SOLAS II-1/29; V/26,Uji sebelum berangkat,1,Mesin kemudi utama & cadangan (SOLAS II-1/29).
+INV-BLG,Pompa bilga,MESIN,unit,TIDAK,,,YA,SOLAS II-1/35-1,,,
+INV-OWS,Oily water separator,MESIN,unit,TIDAK,12,,TIDAK,MARPOL Annex I/14,,GT>=400:1;0,Oily water separator untuk kapal ≥ 400 GT (MARPOL Annex I/14).
+INV-RMP,Ramp door / pintu rampa,MESIN,unit,TIDAK,12,,YA,SOLAS II-1/17-1; II-1/23,Kapal Ro-Ro: indikator & kekedapan,1,Pintu rampa kapal Ro-Ro (SOLAS II-1/17-1; PM 62/2019 minimal 2 pintu rampa).
+INV-P3K,Kotak P3K / medical chest,UMUM,set,YA,,,TIDAK,MLC 2006 Reg. 4.1; ILO/WHO,Obat punya masa kedaluwarsa,1,Kotak P3K / medical chest (MLC 2006 Reg. 4.1; PM perusahaan).
+INV-STR,Tandu (stretcher),UMUM,buah,TIDAK,,,TIDAK,,,1,Tandu (praktik baik; GI-MED-02).
+INV-BBK,Lampu darurat & senter tahan ledakan,UMUM,buah,TIDAK,,,TIDAK,,,,
+INV-SPB,Perlengkapan SOPEP (oil spill kit),UMUM,set,TIDAK,12,,TIDAK,MARPOL Annex I/37,,1,Peralatan penanggulangan tumpahan minyak sesuai SOPEP (MARPOL Annex I/37).

@@ -159,7 +159,7 @@ var Kru = {
         var aktifBuku = k.buku.filter(function (b) { return b.status !== 'DIGANTI'; })[0];
         tombol = Sesi.boleh('BUKU_PELAUT', 'tambah') ? '<button class="tbl tbl-kecil tbl-utama" data-aksi="buku">' + ikon(aktifBuku ? 'rotate-ccw' : 'plus', 'ik-s') + (aktifBuku ? 'Ganti / perpanjang buku' : 'Tambah buku pelaut') + '</button>' : '';
         tblDok(urutkan(k.buku, 'tgl_terbit', -1), [
-          { k: 'nomor_buku', l: 'Nomor buku', f: function (b) { return '<span class="sel-utama mono">' + esc(b.nomor_buku) + '</span><span class="sub">' + esc(b.tempat_terbit || '') + '</span>'; } },
+          { k: 'nomor_buku', l: 'Nomor buku', f: function (b) { return '<span class="sel-utama mono">' + esc(b.nomor_buku) + '</span><span class="sub">' + esc([b.tempat_terbit, b.username_akun ? 'user: ' + b.username_akun : ''].filter(Boolean).join(' · ')) + '</span>'; } },
           sisaK('tgl_kedaluwarsa'), { k: 'posisi_buku', l: 'Posisi', f: function (b) { return pil('posisi', b.posisi_buku); } }, stK, berkasK
         ], function (b) { Buku.detail(Object.assign({ nama: kr.nama, kode_pelaut: kr.kode_pelaut }, b)); }, 'Belum ada buku pelaut');
       } else if (tab === 'penempatan') {
@@ -219,7 +219,7 @@ var Kru = {
 /* ---------------- Halaman Kru ---------------- */
 Router.daftar('kru', {
   judul: 'Kru', kerangka: 'tabel',
-  muat: function (q) { return [[(q || {}).tampil === 'matriks' ? 'kru.kepatuhan' : 'kru.list', {}]]; },
+  muat: function (q) { var t = (q || {}).tampil; return [[t === 'matriks' ? 'kru.kepatuhan' : t === 'sm' ? 'sm.list' : 'kru.list', {}]]; },
   render: function (ctx) { return HalKru.render(ctx); }
 });
 var HalKru = {
@@ -227,12 +227,17 @@ var HalKru = {
     bukaDariQ(ctx, 'buka', function (id) { Kru.detail(id); });
     if (ctx.q.kapal && !ctx.q.kapal_id) { var q0 = Object.assign({}, ctx.q, { kapal_id: ctx.q.kapal }); delete q0.kapal; gantiQ(ctx, q0); }
     var matriks = ctx.q.tampil === 'matriks';
+    var segmen = function (v) { return '<div class="segmen"><button data-aksi="tampil" data-v="" class="' + (!v ? 'aktif' : '') + '">' + ikon('table', 'ik-s') + 'Daftar</button><button data-aksi="tampil" data-v="matriks" class="' + (v === 'matriks' ? 'aktif' : '') + '">' + ikon('layout-grid', 'ik-s') + 'Matriks kepatuhan</button><button data-aksi="tampil" data-v="sm" class="' + (v === 'sm' ? 'aktif' : '') + '">' + ikon('shield-check', 'ik-s') + 'Safe Manning</button></div>'; };
+    if (ctx.q.tampil === 'sm') {
+      ctx.aksi.tampil = function (el) { ctx.pergi(Object.assign({}, ctx.q, { tampil: el.getAttribute('data-v') })); };
+      return SafeManning.halaman(ctx, '<div class="kepala-hal"><div><h1>Kru</h1><p>Pengawakan minimum sesuai Safe Manning Certificate: jumlah awak dan ijazah minimum per jabatan.</p></div><div class="baris bungkus">' + segmen('sm') + '</div></div>');
+    }
     return Q(matriks ? 'kru.kepatuhan' : 'kru.list', {}).then(function (d) {
       if (ctx.basi()) return;
       Data.prefetch([[matriks ? 'kru.list' : 'kru.kepatuhan', {}]]);
       var q = ctx.q, b = Sesi.boot;
       ctx.el.innerHTML = '<div class="kepala-hal"><div><h1>Kru</h1><p>Data awak kapal, penempatan, dan kepatuhan dokumen wajib per jabatan.</p></div><div class="baris bungkus">' +
-        '<div class="segmen"><button data-aksi="tampil" data-v="" class="' + (!matriks ? 'aktif' : '') + '">' + ikon('table', 'ik-s') + 'Daftar</button><button data-aksi="tampil" data-v="matriks" class="' + (matriks ? 'aktif' : '') + '">' + ikon('layout-grid', 'ik-s') + 'Matriks kepatuhan</button></div>' +
+        segmen(matriks ? 'matriks' : '') +
         '<button class="tbl" data-aksi="ekspor">' + ikon('download') + 'Ekspor</button>' +
         (Sesi.boleh('KRU', 'tambah') ? '<button class="tbl tbl-utama" data-aksi="tambah">' + ikon('plus') + 'Tambah Kru</button>' : '') + '</div></div><div data-isi></div>';
       ctx.aksi.tampil = function (el) { var nq = Object.assign({}, q, { tampil: el.getAttribute('data-v') }); ctx.pergi(nq); };
@@ -336,7 +341,7 @@ var Buku = {
     if (!Sesi.boleh('BUKU_PELAUT', o.mode === 'UBAH' ? 'ubah' : 'tambah')) { Toast.awas('Anda tidak memiliki izin untuk ini.'); return; }
     var lanjut = function (kruRows) {
       var d = o.data || {}, mode = o.mode || 'BARU';
-      var nilai = mode === 'UBAH' ? Object.assign({}, d) : mode === 'GANTI' ? { posisi_buku: d.posisi_buku || 'DI_KRU', email_akun: d.email_akun, akun_online_terdaftar: d.akun_online_terdaftar } : { crew_id: o.crew_id || '', posisi_buku: 'DI_KRU' };
+      var nilai = mode === 'UBAH' ? Object.assign({}, d) : mode === 'GANTI' ? { posisi_buku: d.posisi_buku || 'DI_KRU', email_akun: d.email_akun, username_akun: d.username_akun, akun_online_terdaftar: d.akun_online_terdaftar, keterangan: d.keterangan } : { crew_id: o.crew_id || '', posisi_buku: 'DI_KRU' };
       var fields = [
         o.crew_id ? null : { k: 'crew_id', l: 'Kru', t: 'pilih', w: 1, o: urutkan(kruRows, 'nama').map(function (r) { return [r.crew_id, r.nama + (r.nama_kapal ? ' — ' + namaKapalPendek(r.nama_kapal) : '')]; }) },
         { k: 'nomor_buku', l: 'Nomor buku pelaut', w: 1 }, { k: 'tempat_terbit', l: 'Tempat terbit' },
@@ -345,9 +350,12 @@ var Buku = {
         { k: 'sijil_terakhir_kapal', l: 'Sijil terakhir (kapal)' }, { k: 'sijil_terakhir_tgl', l: 'Tanggal sijil terakhir', t: 'tanggal' },
         { k: 'perlu_ganti_buku', l: '', t: 'cek', teks: 'Halaman sijil hampir penuh / perlu ganti buku', penuh: 1, atr: ' data-ubah="atur"' },
         { k: 'alasan_ganti', l: 'Alasan ganti buku', t: 'panjang', w: 1 },
-        { k: 'akun_online_terdaftar', l: '', t: 'cek', teks: 'Sudah terdaftar di layanan buku pelaut online', penuh: 1 },
-        { k: 'email_akun', l: 'Email akun online', t: 'email', b: 'Kata sandi akun online TIDAK disimpan di FLEETIQ.' },
-        { k: 'berkas_id', l: 'Scan halaman identitas', t: 'berkas', modul: 'BUKU_PELAUT' }, { k: 'catatan', l: 'Catatan', t: 'panjang' }
+        { t: 'grup', l: 'Akun buku pelaut online' },
+        { k: 'username_akun', l: 'Username akun', p: 'mis. 6201234567 atau nama.pengguna', atr: ' autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="80"', b: 'Tanpa spasi. Kata sandi akun TIDAK disimpan di FLEETIQ.' },
+        { k: 'email_akun', l: 'Email akun', t: 'email', atr: ' autocomplete="off"' },
+        { k: 'akun_online_terdaftar', l: '', t: 'cek', teks: 'Sudah terdaftar di layanan buku pelaut online (otomatis bila username diisi)', penuh: 1 },
+        { k: 'keterangan', l: 'Keterangan', t: 'panjang', p: 'mis. buku dititip di kantor cabang, menunggu endorsement, akun terkunci…', b: 'Tampil di daftar Buku Pelaut. Maks 1000 karakter.', atr: ' maxlength="1000"' },
+        { k: 'berkas_id', l: 'Scan halaman identitas', t: 'berkas', modul: 'BUKU_PELAUT' }, { k: 'catatan', l: 'Catatan internal', t: 'panjang' }
       ].filter(Boolean);
       var rec = Laci.buka({ judul: mode === 'GANTI' ? 'Ganti / perpanjang buku pelaut' : mode === 'UBAH' ? 'Koreksi buku pelaut' : 'Tambah buku pelaut', laci: true, lebar: 'lebar', atas: o.nama ? '<span class="redup kecil">' + esc(o.nama) + '</span>' : '',
         isi: (mode === 'GANTI' ? '<div class="kotak kotak-info mb">' + ikon('info') + '<div>Buku lama (' + esc(d.nomor_buku) + ') otomatis menjadi riwayat.</div></div>' : '') + '<form novalidate>' + Form.html(fields, nilai) + '</form>',
@@ -357,6 +365,7 @@ var Buku = {
           simpan: function (btn) {
             var f = $('form', rec.el); if (!Form.cekWajib(f)) return;
             var x = Form.baca(f); if (o.crew_id) x.crew_id = o.crew_id;
+            if (x.username_akun && /\s/.test(x.username_akun)) return Form.galat(f, { fields: { username_akun: 'Username tidak boleh berisi spasi.' } });
             if (x.tgl_kedaluwarsa <= x.tgl_terbit) return Form.galat(f, { fields: { tgl_kedaluwarsa: 'Harus setelah tanggal terbit.' } });
             var crew = x.crew_id;
             sibuk(btn, T('buku.simpan', { data: x, id: mode === 'BARU' ? '' : o.id, mode: mode === 'GANTI' ? 'GANTI' : '' }, { sesudah: sesudahPlus([['kru.detail', { crew_id: crew }]]) }))
@@ -392,8 +401,9 @@ var Buku = {
     var aktif = b.status !== 'DIGANTI' && b.status_baris !== 'DIGANTI';
     rec.setIsi('<div class="baris bungkus mb">' + (aktif ? pil('dokumen', b.status) : '<span class="pil p-pudar">Riwayat</span>') + pil('posisi', b.posisi_buku) + (b.perlu_ganti_buku === 'YA' ? '<span class="pil p-syarat">Perlu ganti buku</span>' : '') + '</div>' +
       '<div class="dl mb">' + [['Nomor buku', b.nomor_buku], ['Tempat terbit', b.tempat_terbit], ['Terbit', tgl(b.tgl_terbit)], ['Berlaku s.d.', tgl(b.tgl_kedaluwarsa) + (b.sisa != null && aktif ? ' (' + sisaTeks(b.sisa) + ')' : '')],
-        ['Sijil terakhir', [b.sijil_terakhir_kapal, b.sijil_terakhir_tgl ? tgl(b.sijil_terakhir_tgl) : ''].filter(Boolean).join(' · ')], ['Akun online', b.akun_online_terdaftar === 'YA' ? 'Terdaftar' + (b.email_akun ? ' (' + b.email_akun + ')' : '') : 'Belum'],
-        ['Alasan ganti', b.alasan_ganti], ['Catatan', b.catatan]].map(function (x) { return '<div><dt>' + esc(x[0]) + '</dt><dd>' + (String(x[1] || '').indexOf('<') >= 0 ? x[1] : esc(x[1] || '–')) + '</dd></div>'; }).join('') + '</div>' +
+        ['Sijil terakhir', [b.sijil_terakhir_kapal, b.sijil_terakhir_tgl ? tgl(b.sijil_terakhir_tgl) : ''].filter(Boolean).join(' · ')], ['Akun online', b.akun_online_terdaftar === 'YA' ? 'Terdaftar' : 'Belum'],
+        ['Username akun', b.username_akun ? '<span class="mono">' + esc(b.username_akun) + '</span> <button type="button" class="tbl tbl-kecil tbl-hantu tbl-ikon" data-aksi="salinUser" aria-label="Salin username" title="Salin username">' + ikon('copy', 'ik-s') + '</button>' : ''],
+        ['Email akun', b.email_akun], ['Keterangan', b.keterangan], ['Alasan ganti', b.alasan_ganti], ['Catatan internal', b.catatan]].map(function (x) { return '<div><dt>' + esc(x[0]) + '</dt><dd>' + (String(x[1] || '').indexOf('<') >= 0 ? x[1] : esc(x[1] || '–')) + '</dd></div>'; }).join('') + '</div>' +
       (b.berkas_id ? '<p><a href="#" data-lihat-berkas="' + esc(b.berkas_id) + '">' + ikon('file-text', 'ik-s') + ' Lihat scan</a></p>' : '') +
       '<h3 class="serif">Riwayat posisi buku</h3><div data-mutasi><div class="skel"><i style="height:60px"></i></div></div>');
     var tombol = '<span class="isi-flex"></span>';
@@ -403,6 +413,7 @@ var Buku = {
     rec.aksi.ubah = function () { Buku.form({ id: b.buku_id, mode: 'UBAH', data: b, crew_id: b.crew_id, nama: b.nama }); };
     rec.aksi.ganti = function () { Buku.form({ id: b.buku_id, mode: 'GANTI', data: b, crew_id: b.crew_id, nama: b.nama }); };
     rec.aksi.mutasi = function () { Buku.mutasi(b); };
+    rec.aksi.salinUser = function () { salin(b.username_akun).then(function () { Toast.ok('Username disalin.'); }); };
     Q('buku.riwayatMutasi', { buku_id: b.buku_id }).then(function (rows) {
       var el = $('[data-mutasi]', rec.el); if (!el) return;
       el.innerHTML = rows.length ? '<div class="lini">' + rows.map(function (m) { return '<div><div class="kartu"><div class="baris-antara"><b>' + esc(LABEL.posisi[m.dari] || m.dari || '–') + ' → ' + esc(LABEL.posisi[m.ke] || m.ke) + '</b><span class="kecil redup">' + tgl(m.tanggal) + '</span></div><div class="kecil redup">' + esc([m.keperluan, m.petugas].filter(Boolean).join(' · ')) + '</div></div></div>'; }).join('') + '</div>' : '<p class="redup kecil">Belum ada mutasi posisi.</p>';
@@ -424,7 +435,7 @@ Router.daftar('buku-pelaut', {
         '<button class="tbl" data-aksi="ekspor">' + ikon('download') + 'Ekspor</button>' + (d.boleh.tambah ? '<button class="tbl tbl-utama" data-aksi="tambah">' + ikon('plus') + 'Tambah Buku</button>' : '') + '</div></div>' +
         '<div class="grid g4 kpi-grid mb">' + kpi('akan', 'Akan kedaluwarsa', 'syarat', R.akan) + kpi('lewat', 'Kedaluwarsa', 'tidak', R.kedaluwarsa) + kpi('ganti', 'Perlu ganti buku', '', R.ganti) + kpi('instansi', 'Di KSOP / KUPP', '', R.di_instansi) + '</div>' +
         '<div class="kartu filter-bar mb">' + (Sesi.boot.kapal.length > 1 ? pilihFilter('kapal_id', 'Kapal', opsiKapal(), q.kapal_id) : '') +
-          pilihFilter('posisi', 'Posisi buku', opsiLabel('posisi'), q.posisi) + cariFilter(q.q, 'Cari nama / nomor buku / kode pelaut') +
+          pilihFilter('posisi', 'Posisi buku', opsiLabel('posisi'), q.posisi) + pilihFilter('akun', 'Akun online', [['ADA', 'Username terisi'], ['BELUM', 'Belum ada username']], q.akun) + cariFilter(q.q, 'Cari nama / nomor buku / username / keterangan') +
           '<button class="tbl tbl-kecil" data-aksi="segarkan">' + ikon('refresh-cw', 'ik-s') + 'Segarkan</button></div>' +
         '<div class="kartu mb" data-tabel></div>' +
         (d.tanpa_buku.length ? '<section class="kartu"><div class="kartu-kepala"><h3>' + ikon('circle-alert') + 'Kru aktif tanpa data buku pelaut (' + d.tanpa_buku.length + ')</h3></div><div class="kartu-isi" data-tanpa></div></section>' : '');
@@ -433,21 +444,25 @@ Router.daftar('buku-pelaut', {
         return d.rows.filter(function (r) {
           if (q.kapal_id && r.kapal_id !== q.kapal_id) return false;
           if (q.posisi && r.posisi_buku !== q.posisi) return false;
+          if (q.akun === 'ADA' && !r.username_akun) return false;
+          if (q.akun === 'BELUM' && r.username_akun) return false;
           if (q.f === 'akan' && r.status !== 'AKAN_KEDALUWARSA') return false;
           if (q.f === 'lewat' && r.status !== 'KEDALUWARSA') return false;
           if (q.f === 'ganti' && r.perlu_ganti_buku !== 'YA') return false;
           if (q.f === 'instansi' && r.posisi_buku !== 'DI_KSOP' && r.posisi_buku !== 'DI_KUPP') return false;
-          if (t && (r.nama + ' ' + r.nomor_buku + ' ' + r.kode_pelaut).toLowerCase().indexOf(t) < 0) return false;
+          if (t && (r.nama + ' ' + r.nomor_buku + ' ' + r.kode_pelaut + ' ' + (r.username_akun || '') + ' ' + (r.email_akun || '') + ' ' + (r.keterangan || '')).toLowerCase().indexOf(t) < 0) return false;
           return true;
         });
       };
       var tabel = Tabel.pasang($('[data-tabel]', ctx.el), { id: 'buku', rows: saring(), klik: function (r) { Buku.detail(r); }, kolom: [
         { k: 'nama', l: 'Kru', f: function (r) { return '<span class="sel-utama">' + esc(r.nama) + '</span><span class="sub">' + esc(r.kode_pelaut || '') + '</span>'; } },
+        { k: 'username_akun', l: 'Username akun', f: function (r) { return r.username_akun ? '<span class="mono">' + esc(r.username_akun) + '</span>' + (r.email_akun ? '<span class="sub">' + esc(r.email_akun) + '</span>' : '') : '<span class="redup">' + (r.email_akun ? esc(r.email_akun) : '–') + '</span>'; } },
         { k: 'nomor_buku', l: 'Nomor buku', f: function (r) { return '<span class="mono">' + esc(r.nomor_buku) + '</span>'; } },
         { k: 'nama_kapal', l: 'Kapal', f: function (r) { return r.nama_kapal ? esc(namaKapalPendek(r.nama_kapal)) + '<span class="sub">' + esc((Sesi.peta.jabatan[r.kode_jabatan] || {}).nama || '') + '</span>' : '<span class="redup">–</span>'; } },
         { k: 'sisa', l: 'Berlaku s.d.', nilai: function (r) { return r.sisa == null ? 99999 : r.sisa; }, f: function (r) { return '<span class="nowrap">' + tgl(r.tgl_kedaluwarsa) + '</span><span class="sub" style="color:' + (r.sisa < 0 ? 'var(--brick)' : r.sisa <= 60 ? '#8a6a10' : 'inherit') + '">' + sisaTeks(r.sisa) + '</span>'; } },
         { k: 'posisi_buku', l: 'Posisi', f: function (r) { return pil('posisi', r.posisi_buku); } },
         { k: 'status', l: 'Status', f: function (r) { return pil('dokumen', r.status) + (r.perlu_ganti_buku === 'YA' ? ' <span class="pil p-syarat">Ganti</span>' : ''); } },
+        { k: 'keterangan', l: 'Keterangan', f: function (r) { return r.keterangan ? '<span class="potong-2" title="' + esc(r.keterangan) + '">' + esc(r.keterangan) + '</span>' : '<span class="redup">–</span>'; } },
         { k: 'aksi', l: '', urut: false, f: function (r) { return d.boleh.ubah ? '<button class="tbl tbl-kecil tbl-hantu" data-aksi="mutasi" data-id="' + esc(r.buku_id) + '" title="Catat mutasi posisi">' + ikon('arrow-left-right', 'ik-s') + 'Mutasi</button>' : ''; } }
       ], kosong: Kosong.html('book-user', 'Tidak ada buku pelaut', 'Ubah filter atau tambahkan data buku pelaut.') });
       if (d.tanpa_buku.length) Tabel.pasang($('[data-tanpa]', ctx.el), { id: 'tanpaBuku', rows: d.tanpa_buku, batas: 20, padat: true, klik: function (r) { Kru.detail(r.crew_id, 'buku'); }, kolom: [
@@ -466,8 +481,8 @@ Router.daftar('buku-pelaut', {
           var rows = saring();
           return { judul: 'Monitoring Buku Pelaut', lanskap: true, nama: 'Buku_Pelaut_' + hariIni(), meta: [['Per tanggal', tgl(hariIni(), true)], ['Jumlah', rows.length]],
             bagian: [{ judul: 'Ringkasan', kv: [['Total', R.total], ['Akan kedaluwarsa', R.akan], ['Kedaluwarsa', R.kedaluwarsa], ['Perlu ganti buku', R.ganti], ['Di KSOP/KUPP', R.di_instansi], ['Kru tanpa buku', d.tanpa_buku.length]] },
-              { judul: 'Buku pelaut', waMaks: 50, tabel: { kepala: ['Nama', 'Kode pelaut', 'Nomor buku', 'Kapal', 'Berlaku s.d.', 'Sisa hari', 'Posisi', 'Status', 'Perlu ganti'],
-                baris: rows.map(function (r) { return [r.nama, r.kode_pelaut, r.nomor_buku, r.nama_kapal, r.tgl_kedaluwarsa, r.sisa == null ? '' : r.sisa, LABEL.posisi[r.posisi_buku] || r.posisi_buku, LABEL.dokumen[r.status] || r.status, r.perlu_ganti_buku === 'YA' ? 'Ya' : '']; }) } }] };
+              { judul: 'Buku pelaut', waMaks: 50, tabel: { kepala: ['Nama', 'Kode pelaut', 'Username akun', 'Email akun', 'Nomor buku', 'Kapal', 'Berlaku s.d.', 'Sisa hari', 'Posisi', 'Status', 'Perlu ganti', 'Keterangan'],
+                baris: rows.map(function (r) { return [r.nama, r.kode_pelaut, r.username_akun || '', r.email_akun || '', r.nomor_buku, r.nama_kapal, r.tgl_kedaluwarsa, r.sisa == null ? '' : r.sisa, LABEL.posisi[r.posisi_buku] || r.posisi_buku, LABEL.dokumen[r.status] || r.status, r.perlu_ganti_buku === 'YA' ? 'Ya' : '', r.keterangan || '']; }) } }] };
         }, { modul: 'BUKU_PELAUT' });
       };
     });

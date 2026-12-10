@@ -2,7 +2,7 @@
  * Aturan: halaman tidak pernah memanggil fetch langsung, hanya Q() (baca) dan T() (tulis). */
 'use strict';
 var CFG = window.CONFIG || {};
-var VERSI = '1.1.0';
+var VERSI = '2.1.0';
 var ZONA = 'Asia/Jayapura';
 
 /* ======================= Utilitas ======================= */
@@ -53,6 +53,30 @@ function salin(teks) {
   var t = document.createElement('textarea'); t.value = teks; t.style.position = 'fixed'; t.style.opacity = '0'; document.body.appendChild(t); t.select();
   try { document.execCommand('copy'); } finally { t.remove(); } return Promise.resolve();
 }
+/** Avatar pengguna: foto profil bila ada, selain itu inisial berwarna tema. */
+function avatarHtml(me, ukuran) {
+  var st = ukuran ? ' style="width:' + ukuran + 'px;height:' + ukuran + 'px;font-size:' + Math.round(ukuran * .34) + 'px"' : '';
+  return me && me.foto ? '<span class="avatar avatar-foto"' + st + '><img src="' + esc(me.foto) + '" alt=""></span>' : '<span class="avatar"' + st + '>' + esc(inisial(me && me.nama)) + '</span>';
+}
+/** Tema warna per pengguna (disimpan di profil, berlaku di semua perangkat). */
+var Tema = {
+  PRESET: [['#6B2222', 'Maroon (bawaan)', '#56744A'], ['#1F4E79', 'Biru laut', '#2F5D62'], ['#0E6655', 'Hijau toska', '#2C5F4A'], ['#7A4E12', 'Cokelat kayu', '#5F6B3A'],
+    ['#4A2C6B', 'Ungu malam', '#3E5A6B'], ['#B03A2E', 'Merah bata', '#4F6D4F'], ['#2E4053', 'Abu baja', '#3F5E5A'], ['#9C640C', 'Emas kuningan', '#3D5B4B']],
+  hex: function (h) { var m = /^#?([0-9a-f]{6})$/i.exec(h || ''); if (!m) return null; var n = parseInt(m[1], 16); return [n >> 16, (n >> 8) & 255, n & 255]; },
+  campur: function (h, ke, t) { var a = this.hex(h), b = this.hex(ke); if (!a || !b) return h; return '#' + a.map(function (v, i) { return ('0' + Math.round(v + (b[i] - v) * t).toString(16)).slice(-2); }).join(''); },
+  terapkan: function (warna, pref) {
+    var r = document.documentElement.style, w = this.hex(warna) ? warna.toUpperCase() : '';
+    if (!w || w === '#6B2222') { ['--maroon', '--maroon-2', '--sage', '--sage-dark', '--fokus'].forEach(function (k) { r.removeProperty(k); }); }
+    else {
+      var preset = this.PRESET.filter(function (p) { return p[0] === w; })[0], sisi = preset ? preset[2] : this.campur(w, '#2B3A33', .55), c = this.hex(w);
+      r.setProperty('--maroon', w); r.setProperty('--maroon-2', this.campur(w, '#000000', .2));
+      r.setProperty('--sage', sisi); r.setProperty('--sage-dark', this.campur(sisi, '#000000', .12));
+      r.setProperty('--fokus', '0 0 0 3px rgba(' + c.join(',') + ', .25)');
+    }
+    document.body && document.body.classList.toggle('padat', !!(pref && pref.padat));
+    var meta = document.querySelector('meta[name=theme-color]'); if (meta) meta.setAttribute('content', r.getPropertyValue('--sage') || '#56744A');
+  }
+};
 function inisial(n) { return String(n || '?').split(/\s+/).filter(Boolean).slice(0, 2).map(function (x) { return x[0]; }).join('').toUpperCase(); }
 function namaKapalPendek(n) { return String(n || '').replace(/^KMP\.?\s*/i, ''); }
 function qs(o) { var s = Object.keys(o || {}).filter(function (k) { return !kosong(o[k]); }).map(function (k) { return encodeURIComponent(k) + '=' + encodeURIComponent(o[k]); }).join('&'); return s ? '?' + s : ''; }
@@ -63,12 +87,25 @@ var LABEL = {
   dokumen: { VALID: 'Valid', PERMANEN: 'Permanen', AKAN_KEDALUWARSA: 'Akan Kedaluwarsa', KEDALUWARSA: 'Kedaluwarsa', BELUM_ADA: 'Belum Ada', TIDAK_BERLAKU: 'Tidak Berlaku', TANPA_TANGGAL: 'Tanggal Belum Diisi', TIDAK_WAJIB: 'Tidak Wajib' },
   operasi: { BEROPERASI: 'Beroperasi', STANDBY: 'Standby', DOCKING: 'Docking', RUSAK: 'Rusak', OFF_HIRE: 'Off Hire' },
   inspeksi: { DRAFT: 'Draft', DIAJUKAN: 'Diajukan', DIKETAHUI: 'Diketahui', DISETUJUI: 'Disetujui', ARSIP: 'Arsip', BATAL: 'Batal' },
-  temuan: { DRAF: 'Draf', OPEN: 'Terbuka', IN_PROGRESS: 'Proses', PENDING_VERIFICATION: 'Menunggu Verifikasi', CLOSED: 'Selesai', REJECTED: 'Ditolak', BATAL: 'Batal' },
+  temuan: { DRAF: 'Draf', OPEN: 'Terbuka', IN_PROGRESS: 'Proses', PENDING_VERIFICATION: 'Menunggu Verifikasi', CLOSED: 'Selesai', REJECTED: 'Ditolak', BATAL: 'Batal', DIGABUNG: 'Sudah tercatat' },
   klasifikasi: { CRITICAL: 'Critical', MAJOR: 'Major', MINOR: 'Minor', OBSERVATION: 'Observation' },
   jenis_inspeksi: { KDK: 'Inspeksi Kondisi Kapal', SPM: 'Pemeriksaan SPM', VOTE: 'VOTE', GI: 'General Inspection' },
   sumber: { INSPEKSI: 'Inspeksi', LAPORAN_KERUSAKAN: 'Laporan Kerusakan', SEA_TRIAL: 'Sea Trial', DOCKING: 'Docking', AUDIT: 'Audit' },
   penempatan: { ON_BOARD: 'On Board', CUTI: 'Cuti', OFF: 'Sijil Off', MUTASI: 'Mutasi' },
-  posisi: { DI_KAPAL: 'Di Kapal', DI_KANTOR: 'Di Kantor', DI_KSOP: 'Di KSOP', DI_KUPP: 'Di KUPP', DI_KRU: 'Di Kru', HILANG: 'Hilang' }
+  posisi: { DI_KAPAL: 'Di Kapal', DI_KANTOR: 'Di Kantor', DI_KSOP: 'Di KSOP', DI_KUPP: 'Di KUPP', DI_KRU: 'Di Kru', HILANG: 'Hilang' },
+  kondisi_inv: { GOOD: 'Baik', DAMAGED: 'Rusak', MISSING: 'Hilang', NEED_REPLACEMENT: 'Perlu Ganti', NOT_CHECKED: 'Belum diperiksa' },
+  kategori_inv: { NAVIGASI: 'Navigasi', KESELAMATAN: 'Keselamatan (LSA)', PEMADAM: 'Pemadam (FFA)', RADIO: 'Komunikasi Radio', PUBLIKASI: 'Publikasi Nautika', MESIN: 'Mesin', UMUM: 'Umum' },
+  pengadaan: { DIAJUKAN: 'Diajukan', DISETUJUI: 'Disetujui', DIPESAN: 'Dipesan', DITERIMA: 'Diterima', BATAL: 'Batal' },
+  prioritas: { TINGGI: 'Tinggi', SEDANG: 'Sedang', RENDAH: 'Rendah' },
+  publikasi: { TERKOREKSI: 'Terkoreksi', PERLU_KOREKSI: 'Perlu Koreksi', USANG: 'Edisi Usang', HILANG: 'Hilang' },
+  perbaikan: { DIAJUKAN: 'Diajukan', DIKERJAKAN: 'Dikerjakan', MENUNGGU_SUKU_CADANG: 'Menunggu Suku Cadang', SELESAI: 'Selesai', DIBATALKAN: 'Dibatalkan' },
+  lokasi_prb: { KAPAL: 'Di Kapal (ABK)', BENGKEL: 'Bengkel Darat', GALANGAN: 'Galangan', VENDOR: 'Vendor / Teknisi Luar' },
+  rencana: { RENCANA: 'Rencana', SELESAI: 'Selesai', TUNDA: 'Ditunda', BATAL: 'Batal' },
+  docking: { RENCANA: 'Rencana', NAIK_DOK: 'Naik Dok', TURUN_DOK: 'Turun Dok', SEA_TRIAL: 'Sea Trial', SERAH_TERIMA: 'Serah Terima', PEMELIHARAAN: 'Masa Pemeliharaan', SELESAI: 'Selesai', BATAL: 'Batal' },
+  jenis_dck: { ANNUAL: 'Docking Tahunan', INTERMEDIATE: 'Intermediate Survey', SPECIAL: 'Special Survey', DARURAT: 'Docking Darurat / Perbaikan' },
+  pekerjaan: { BELUM: 'Belum', PROSES: 'Proses', SELESAI: 'Selesai', DITUNDA: 'Ditunda' },
+  hasil_st: { BAIK: 'Baik', CATATAN: 'Baik dengan catatan', GAGAL: 'Tidak memenuhi' },
+  sm: { OK: 'Memenuhi', KURANG: 'Kurang orang', IJAZAH: 'Ijazah kurang' }
 };
 var KELAS_PIL = {
   kelaiklautan: { LAIK: 'p-laik', BERSYARAT: 'p-syarat', TIDAK_LAIK: 'p-tidak' },
@@ -77,7 +114,17 @@ var KELAS_PIL = {
   inspeksi: { DRAFT: 'p-abu', DIAJUKAN: 'p-biru', DIKETAHUI: 'p-syarat', DISETUJUI: 'p-laik', ARSIP: 'p-abu', BATAL: 'p-pudar' },
   temuan: { DRAF: 'p-abu', OPEN: 'p-tidak', IN_PROGRESS: 'p-syarat', PENDING_VERIFICATION: 'p-biru', CLOSED: 'p-laik', REJECTED: 'p-tidak', BATAL: 'p-pudar' },
   penempatan: { ON_BOARD: 'p-laik', CUTI: 'p-syarat', OFF: 'p-abu', MUTASI: 'p-abu' },
-  posisi: { DI_KAPAL: 'p-laik', DI_KANTOR: 'p-biru', DI_KSOP: 'p-syarat', DI_KUPP: 'p-syarat', DI_KRU: 'p-abu', HILANG: 'p-tidak' }
+  posisi: { DI_KAPAL: 'p-laik', DI_KANTOR: 'p-biru', DI_KSOP: 'p-syarat', DI_KUPP: 'p-syarat', DI_KRU: 'p-abu', HILANG: 'p-tidak' },
+  kondisi_inv: { GOOD: 'p-laik', DAMAGED: 'p-tidak', MISSING: 'p-tidak', NEED_REPLACEMENT: 'p-syarat', NOT_CHECKED: 'p-abu' },
+  pengadaan: { DIAJUKAN: 'p-syarat', DISETUJUI: 'p-biru', DIPESAN: 'p-biru', DITERIMA: 'p-laik', BATAL: 'p-pudar' },
+  prioritas: { TINGGI: 'p-tidak', SEDANG: 'p-syarat', RENDAH: 'p-abu' },
+  publikasi: { TERKOREKSI: 'p-laik', PERLU_KOREKSI: 'p-syarat', USANG: 'p-tidak', HILANG: 'p-tidak' },
+  perbaikan: { DIAJUKAN: 'p-syarat', DIKERJAKAN: 'p-biru', MENUNGGU_SUKU_CADANG: 'p-syarat', SELESAI: 'p-laik', DIBATALKAN: 'p-pudar' },
+  rencana: { RENCANA: 'p-biru', SELESAI: 'p-laik', TUNDA: 'p-syarat', BATAL: 'p-pudar' },
+  docking: { RENCANA: 'p-abu', NAIK_DOK: 'p-tidak', TURUN_DOK: 'p-syarat', SEA_TRIAL: 'p-syarat', SERAH_TERIMA: 'p-biru', PEMELIHARAAN: 'p-biru', SELESAI: 'p-laik', BATAL: 'p-pudar' },
+  pekerjaan: { BELUM: 'p-abu', PROSES: 'p-syarat', SELESAI: 'p-laik', DITUNDA: 'p-pudar' },
+  hasil_st: { BAIK: 'p-laik', CATATAN: 'p-syarat', GAGAL: 'p-tidak' },
+  sm: { OK: 'p-laik', KURANG: 'p-tidak', IJAZAH: 'p-syarat' }
 };
 function pil(jenis, v, teks) { if (kosong(v)) return '<span class="redup">–</span>'; return '<span class="pil ' + ((KELAS_PIL[jenis] || {})[v] || 'p-abu') + '">' + esc(teks || (LABEL[jenis] || {})[v] || v) + '</span>'; }
 function klas(v) { return v ? '<span class="klas k-' + esc(v) + '">' + esc(LABEL.klasifikasi[v] || v) + '</span>' : '–'; }
@@ -93,7 +140,9 @@ var BACA = {};
 function aksiBaca(daftar) { daftar.split(/\s+/).forEach(function (a) { if (a) BACA[a] = 1; }); }
 aksiBaca('auth.boot pengguna.list hak.list data.list berkas.ambil sertifikat.matriks sertifikat.list temuan.list temuan.detail matriks.list matriks.simulasi kelaiklautan.riwayat ' +
   'template.list template.item inspeksi.list inspeksi.detail inspeksi.laporan verif.cek laporan.daftar laporan.data konfig.list rahasia.status audit.list cari.global sistem.info ' +
-  'notif.list notif.antrean dash.armada dash.sertikru dash.inspeksi kapal.profil kru.list kru.detail kru.kepatuhan buku.list buku.riwayatMutasi');
+  'notif.list notif.antrean dash.armada dash.sertikru dash.inspeksi kapal.profil kru.list kru.detail kru.kepatuhan buku.list buku.riwayatMutasi ' +
+  'temuan.cariMirip temuan.kejadian temuan.ganda sm.list sm.detail inv.list inv.katalog pub.list pgd.list pwt.list prb.list dck.list dck.detail st.list ' +
+  'ops.ringkas ops.status dash.teknis dash.inventaris dash.ops');
 /** Tulis yang tidak mengubah data yang tampil: cache klien tidak perlu dibuang. */
 var TULIS_RINGAN = { 'berkas.unggah': 1, 'notif.kuras': 1, 'notif.tandaiBaca': 1, 'audit.ekspor': 1, 'notif.uji': 1 };
 
@@ -269,11 +318,12 @@ var Sesi = {
     b.cabang.forEach(function (c) { p.cabang[c.id] = c; });
     b.regional.forEach(function (r) { p.regional[r.id] = r; });
     if (b.ref && b.ref.tipe_jawaban) REF_JAWAB = b.ref.tipe_jawaban;
+    Tema.terapkan(b.me.warna, b.me.pref);
   },
   bootTersimpan: function () { try { return JSON.parse(sessionStorage.getItem('fiq_boot_' + this.uid) || 'null'); } catch (e) { return null; } },
   hapus: function () {
     try { ['fiq_tok', 'fiq_me'].forEach(function (k) { localStorage.removeItem(k); sessionStorage.removeItem(k); }); sessionStorage.removeItem('fiq_boot_' + this.uid); } catch (e) { }
-    Data.hapusSemua(); HST = {}; this.token = ''; this.me = null; this.boot = null; this.uid = '';
+    Data.hapusSemua(); HST = {}; this.token = ''; this.me = null; this.boot = null; this.uid = ''; Tema.terapkan('');
   },
   berakhir: function (pesan) {
     if (!this.token && !this.boot) return;
@@ -285,7 +335,7 @@ var Sesi = {
   superAdmin: function () { return !!(this.boot && this.boot.me.peran === 'SUPER_ADMIN'); },
   kapal: function (id) { return this.peta.kapal[id] || { kapal_id: id, nama_kapal: id }; },
   namaKapal: function (id) { return (this.peta.kapal[id] || {}).nama_kapal || id || '–'; },
-  halamanAwal: function () { var m = this.boot ? this.boot.menu : []; return m.indexOf('dashboard') >= 0 ? 'dashboard' : (m[0] || 'akun'); }
+  halamanAwal: function () { var m = this.boot ? this.boot.menu : [], pb = this.boot && this.boot.me.pref && this.boot.me.pref.beranda; if (pb && m.indexOf(pb) >= 0) return pb; return m.indexOf('dashboard') >= 0 ? 'dashboard' : (m[0] || 'akun'); }
 };
 var REF_JAWAB = {};
 

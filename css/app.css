@@ -69,7 +69,7 @@ body.ciut .sisi { width: 72px; } body.ciut .sisi .lbl, body.ciut .sisi .grup-lab
 .utama { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 #isi { flex: 1; padding: 22px 26px 40px; position: relative; min-height: 60vh; }
 #isi.memuat-ulang > .hal { opacity: .55; transition: opacity .2s; pointer-events: none; }
-.kaki { display: flex; justify-content: space-between; gap: 12px; padding: 12px 26px; border-top: 1px solid var(--sand); color: var(--taupe); font-size: 12.5px; background: var(--ivory); }
+.kaki { display: flex; justify-content: space-between; gap: 12px; padding: 12px 26px; border-top: 1px solid var(--sand); color: var(--taupe); font-size: 12.5px; background: var(--ivory); position: sticky; bottom: 0; z-index: 20; box-shadow: 0 -4px 12px rgba(60, 40, 30, .05); }
 .progres-atas { position: fixed; top: 0; left: 0; height: 3px; width: 0; background: var(--rose); z-index: 100; transition: width .3s ease, opacity .3s; opacity: 0; }
 .progres-atas.jalan { opacity: 1; width: 70%; transition: width 8s cubic-bezier(.1, .7, .1, 1); }
 .progres-atas.selesai { opacity: 0; width: 100%; transition: width .2s, opacity .4s .2s; }
@@ -462,3 +462,32 @@ code { font-family: ui-monospace, Menlo, monospace; font-size: .92em; background
 .segmen { max-width: 100%; overflow-x: auto; scrollbar-width: none; } .segmen::-webkit-scrollbar { display: none; }
 .segmen button, .segmen a { flex: none; white-space: nowrap; }
 .grid > * { min-width: 0; }
+
+/* ===== v2.0.0: Fase 2, profil, register temuan ===== */
+.potong-2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; white-space: normal; }
+.avatar-foto { padding: 0; overflow: hidden; background: var(--sand); }
+.avatar-foto img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.profil-foto .avatar { box-shadow: 0 0 0 3px var(--ivory), 0 0 0 4px var(--sand); }
+.pilih-warna { display: flex; flex-wrap: wrap; gap: 8px; }
+.pilih-warna button, .pilih-warna label { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px 6px 6px; border: 1px solid var(--sand); background: var(--ivory); border-radius: 999px; cursor: pointer; font: 700 12.5px var(--sans); color: var(--cocoa); }
+.pilih-warna button i { width: 26px; height: 26px; border-radius: 50%; background: linear-gradient(135deg, var(--w) 0 55%, var(--s) 55% 100%); display: block; }
+.pilih-warna input[type=color] { width: 26px; height: 26px; border: 0; padding: 0; border-radius: 50%; background: none; cursor: pointer; }
+.pilih-warna .aktif { border-color: var(--maroon); box-shadow: 0 0 0 2px var(--maroon) inset; }
+body.padat .kartu-isi { padding-top: 12px; padding-bottom: 12px; }
+body.padat .tb td, body.padat .tb th { padding-top: 6px; padding-bottom: 6px; }
+body.padat .kpi { padding: 14px 12px 10px; } body.padat .kpi b { font-size: 40px; }
+body.padat .mb { margin-bottom: 12px; }
+.segmen-gulir { max-width: 100%; overflow-x: auto; scrollbar-width: thin; }
+.segmen .jml { background: rgba(0,0,0,.08); border-radius: 8px; padding: 0 6px; font-size: 11px; }
+.aktif-kpi { box-shadow: 0 0 0 2px var(--maroon) inset; }
+.lencana-ulang { background: var(--standby-bg); color: var(--standby); border-color: transparent; }
+.item .petunjuk.tercatat { background: var(--syarat-bg); color: var(--espresso); display: flex; gap: 6px; align-items: flex-start; }
+.item .petunjuk.tercatat a { font-weight: 700; color: var(--maroon); }
+.langkah { display: flex; flex-wrap: wrap; gap: 4px; }
+.langkah span { flex: 1 1 110px; text-align: center; padding: 7px 8px; font: 700 12px var(--sans); background: var(--ivory); border: 1px solid var(--sand); color: var(--draft); border-radius: 8px; }
+.langkah span.lewat { background: var(--sage); border-color: var(--sage); color: #fff; opacity: .75; }
+.langkah span.kini { background: var(--maroon); border-color: var(--maroon); color: #fff; }
+.grid.g3 .kpi b { font-size: 34px; } .grid.g3 .kpi span { font-size: 11px; }
+.sm-form input, .sm-form select { width: 100%; min-width: 70px; padding: 6px 8px; border: 1px solid var(--sand); border-radius: 8px; background: #fff; font: inherit; }
+.sm-form input.salah, .sm-form select.salah { border-color: var(--brick); box-shadow: 0 0 0 2px rgba(166,63,60,.15); }
+details summary { cursor: pointer; }

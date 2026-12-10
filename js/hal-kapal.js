@@ -1,21 +1,5 @@
-/* FLEETIQ — Kapal: daftar armada & profil kapal (B), status operasi, data kapal, placeholder Fase 2. */
+/* FLEETIQ — Kapal: daftar armada & profil kapal (B), status operasi, data kapal, tab Fase 2 (inventaris, perawatan, docking, operasional). */
 'use strict';
-var FASE2 = {
-  inventaris: { judul: 'Inventaris', ikon: 'package', isi: 'Daftar peralatan keselamatan, navigasi, dan suku cadang per kapal beserta masa berlaku, lokasi, dan kesiapan. Indikator kesiapan peralatan otomatis masuk ke Matriks Kelaiklautan.' },
-  perawatan: { judul: 'Perawatan & Perbaikan', ikon: 'wrench', isi: 'Rencana perawatan berkala (PMS), work order, dan riwayat perbaikan. Temuan inspeksi dapat dikonversi menjadi work order.' },
-  docking: { judul: 'Docking', ikon: 'anchor', isi: 'Perencanaan docking tahunan & special survey, daftar pekerjaan galangan, anggaran, progres, serta sea trial sesudah docking.' },
-  operasional: { judul: 'Operasional & BBM', ikon: 'fuel', isi: 'Data trip, jam layar, dan konsumsi BBM diambil dari aplikasi operasional yang sudah ada (bukan input ganda), lalu disajikan per kapal dan lintas.' }
-};
-var Fase2 = { html: function (id, dalamTab) {
-  var f = FASE2[id];
-  return '<div class="kartu">' + Kosong.html(f.ikon, f.judul + ' — Fase 2', esc(f.isi) + '<br><br><span class="pil p-abu">Segera hadir</span>') + '</div>';
-} };
-Object.keys(FASE2).forEach(function (id) {
-  Router.daftar(id, { judul: FASE2[id].judul, kerangka: 'tabel', prefetch: false, render: function (ctx) {
-    ctx.el.innerHTML = '<div class="kepala-hal"><div><h1>' + esc(FASE2[id].judul) + '</h1><p>Modul Fase 2 · kerangka sudah disiapkan di menu dan hak akses.</p></div></div>' + Fase2.html(id);
-  } });
-});
-
 var Kapal = {
   saring: function (rows, q) {
     var t = (q.q || '').toLowerCase();
@@ -32,9 +16,9 @@ var Kapal = {
     var k = p.kapal, kl = p.kelaiklautan || {}, v = function (x) { return x === '' || x == null ? '–' : esc(x); };
     var ubin = [['Nomor IMO', k.imo_number], ['Call Sign', k.call_sign], ['Gross Tonnage', k.gt ? 'GT ' + k.gt : ''], ['Panjang (LOA)', k.loa_m ? k.loa_m + ' m' : ''],
       ['Tahun Bangun', k.tahun_pembangunan], ['Kapasitas', [k.kapasitas_penumpang_skkp ? k.kapasitas_penumpang_skkp + ' penumpang' : '', k.kapasitas_kendaraan ? k.kapasitas_kendaraan + ' kendaraan' : ''].filter(Boolean).join(' / ')],
-      ['Klasifikasi', k.badan_klas], ['Cabang', p.cabang + (p.regional ? ' · ' + p.regional : '')], ['Docking terakhir', k.tgl_docking_terakhir ? tgl(k.tgl_docking_terakhir) : ''], ['Docking berikut', k.tgl_docking_berikut ? tgl(k.tgl_docking_berikut) : '']];
+      ['Klasifikasi', k.badan_klas], ['Daerah pelayaran', k.daerah_pelayaran], ['Pendaftaran', [k.pelabuhan_pendaftaran, k.nomor_pendaftaran].filter(Boolean).join(' · ')], ['Daya mesin', k.daya_mesin], ['Cabang', p.cabang + (p.regional ? ' · ' + p.regional : '')], ['Docking terakhir', k.tgl_docking_terakhir ? tgl(k.tgl_docking_terakhir) : ''], ['Docking berikut', k.tgl_docking_berikut ? tgl(k.tgl_docking_berikut) : '']];
     var h = '<div class="grid g2 mb" style="align-items:start">' +
-      '<section class="kartu"><div class="pita-sage"><h3>' + ikon('ship') + 'Spesifikasi Utama Kapal</h3>' + (k.lintas_penyeberangan ? '<span class="pil" style="background:var(--ivory)">' + esc(k.lintas_penyeberangan) + '</span>' : '') + '</div>' +
+      '<section class="kartu"><div class="pita-sage"><h3>' + ikon('ship') + 'Spesifikasi Utama Kapal</h3>' + (V21.teksLintasan(k) ? '<span class="pil" style="background:var(--ivory)">' + esc(V21.teksLintasan(k)) + '</span>' : '') + '</div>' +
         '<div class="kartu-isi"><div class="dl">' + ubin.map(function (u) { return '<div><dt>' + esc(u[0]) + '</dt><dd>' + (u[1] && String(u[1]).indexOf('<') >= 0 ? u[1] : v(u[1])) + '</dd></div>'; }).join('') + '</div>' +
         (p.boleh && p.boleh.ubah ? '<div class="baris mt"><button class="tbl tbl-kecil" data-aksi="ubahDataKapal">' + ikon('pencil', 'ik-s') + 'Lengkapi / ubah data kapal</button></div>' : '') + '</div></section>' +
       '<section class="kartu"><div class="pita-sage"><h3>' + ikon('list-checks') + 'Mengapa status ini?</h3><span class="pil" style="background:var(--syarat-bg);color:var(--syarat)">Matriks Kelaiklautan</span></div><div class="kartu-isi kolom">' +
@@ -54,7 +38,7 @@ var Kapal = {
     var arah = c.arah === 'TURUN' ? '<' : '≥';
     if (c.ambang_tidak_laik !== '' && c.ambang_tidak_laik != null) amb.push('Tidak laik bila ' + arah + ' ' + c.ambang_tidak_laik);
     if (c.ambang_bersyarat !== '' && c.ambang_bersyarat != null) amb.push('bersyarat bila ' + arah + ' ' + c.ambang_bersyarat);
-    var modul = { sertifikat: '#/sertifikat', kru: '#/kru?tampil=matriks', temuan: '#/temuan?status=TERBUKA', inspeksi: '#/inspeksi' }[c.modul];
+    var modul = /^SAFE_MANNING/.test(c.indikator || '') ? '#/kru?tampil=sm' : { sertifikat: '#/sertifikat', kru: '#/kru?tampil=matriks', temuan: '#/temuan?status=TERBUKA', inspeksi: '#/inspeksi', inventaris: '#/inventaris?seg=kesiapan', docking: '#/docking' }[c.modul];
     return '<div class="alasan ' + st + '">' + ikon(ik) + '<div class="isi-flex"><b>' + esc(c.nama) + '</b> <span class="lencana">' + esc(c.sifat === 'GERBANG' ? 'Gerbang' : 'Skor · bobot ' + c.bobot) + '</span>' +
       '<div class="kecil redup">' + (st === 'NA' ? 'Belum ada data (tidak dinilai)' : 'Nilai: <b>' + esc(c.nilai) + '</b> ' + esc(c.satuan || '')) + (amb.length ? ' · ' + esc(amb.join('; ')) : '') + '</div></div>' +
       (modul && st !== 'LAIK' && st !== 'NA' ? '<a class="tbl tbl-kecil tbl-hantu" href="' + modul + '" title="Lihat rincian">' + ikon('arrow-right', 'ik-s') + '</a>' : '') + '</div>';
@@ -96,10 +80,10 @@ var Kapal = {
   },
   dokProfil: function (p) {
     var k = p.kapal, kl = p.kelaiklautan || {};
-    return { judul: 'Profil Kapal ' + k.nama_kapal, sub: (p.cabang || '') + (k.lintas_penyeberangan ? ' · Lintas ' + k.lintas_penyeberangan : ''), nama: 'Profil_' + k.nama_kapal,
+    return { judul: 'Profil Kapal ' + k.nama_kapal, sub: (p.cabang || '') + (V21.teksLintasan(k) ? ' · Lintas ' + V21.teksLintasan(k) : ''), nama: 'Profil_' + k.nama_kapal,
       meta: [['Status kelaiklautan', (LABEL.kelaiklautan[kl.status] || '–') + ' (skor ' + persen(kl.skor) + ')'], ['Status operasi', LABEL.operasi[k.status_operasi] || k.status_operasi]],
       bagian: [
-        { judul: 'Data kapal', kv: p.meta.kolom.filter(function (c) { return !kosong(k[c.k]); }).map(function (c) { return [c.label, k[c.k]]; }) },
+        { judul: 'Data kapal', kv: p.meta.kolom.filter(function (c) { return !kosong(k[c.k]); }).map(function (c) { return [c.label, c.k === 'lintasan' ? V21.teksLintasan(k) : k[c.k]]; }) },
         { judul: 'Kriteria kelaiklautan', tabel: { kepala: ['Kriteria', 'Sifat', 'Nilai', 'Status'], baris: (kl.kriteria || []).map(function (c) { return [c.nama, c.sifat, c.nilai == null ? 'NA' : c.nilai + ' ' + (c.satuan || ''), LABEL.kelaiklautan[c.status] || c.status || 'NA']; }) } },
         { judul: 'Sertifikat kapal', tabel: { kepala: ['Sertifikat', 'Nomor', 'Berakhir', 'Status'], baris: p.sertifikat.map(function (s) { return [s.nama_jenis, s.nomor || '', s.tgl_kedaluwarsa || '', LABEL.dokumen[s.status] || s.status]; }) } },
         { judul: 'Temuan terbuka', tabel: { kepala: ['ID', 'Uraian', 'Klasifikasi', 'Batas', 'Status'], baris: p.temuan.filter(function (t) { return t.terbuka; }).map(function (t) { return [t.temuan_id, t.uraian, t.klasifikasi, t.batas_waktu, LABEL.temuan[t.status] || t.status]; }) } }
@@ -153,7 +137,9 @@ var HalKapal = {
       var k = p.kapal, kl = p.kelaiklautan || {};
       var tabs = [['ringkasan', 'Ringkasan'], ['sertifikat', 'Sertifikat', p.sertifikat.filter(function (s) { return ['KEDALUWARSA', 'BELUM_ADA', 'AKAN_KEDALUWARSA'].indexOf(s.status) >= 0; }).length],
         ['kru', 'Kru On Board', (p.kru && p.kru.jumlah_kru) || 0], ['inspeksi', 'Inspeksi', p.inspeksi.length], ['temuan', 'Temuan', p.temuan.filter(function (t) { return t.terbuka; }).length], ['riwayat', 'Riwayat'],
-        ['inventaris', 'Inventaris'], ['perawatan', 'Perawatan'], ['docking', 'Docking'], ['operasional', 'Operasional']];
+        ['inventaris', 'Inventaris', p.kesiapan && p.kesiapan.kritis_tidak_siap || 0], ['perawatan', 'Perawatan', (p.fase2 || {}).perbaikan_jalan || 0], ['docking', 'Docking', (p.fase2 || {}).docking_jalan || 0], ['operasional', 'Operasional']].filter(function (t) {
+          return ['inventaris', 'perawatan', 'docking', 'operasional'].indexOf(t[0]) < 0 || Sesi.boleh(t[0].toUpperCase());
+        });
       var h = '<div class="remah"><a href="#/kapal">Kapal</a>' + ikon('chevron-right') + '<span>' + esc(k.nama_kapal) + '</span></div>' +
         '<div class="kepala-hal"><div class="baris bungkus gap-l"><h1>' + esc(k.nama_kapal) + '</h1>' + pil('kelaiklautan', kl.status, kl.status ? null : 'Belum dihitung') + pil('operasi', k.status_operasi) + '</div>' +
         '<div class="baris bungkus"><button class="tbl" data-aksi="cetak">' + ikon('printer') + 'Cetak / Ekspor</button>' + (p.boleh.ubah ? '<button class="tbl tbl-utama" data-aksi="statusOps">' + ikon('sliders-horizontal') + 'Perbarui Status</button>' : '') + '</div></div>' +
@@ -161,7 +147,7 @@ var HalKapal = {
         '<nav class="tab-garis">' + tabs.map(function (t) { return '<a href="#/kapal/' + encodeURIComponent(id) + (t[0] === 'ringkasan' ? '' : '?tab=' + t[0]) + '" class="' + (tab === t[0] ? 'aktif' : '') + '">' + esc(t[1]) + (t[2] ? '<span class="jml">' + t[2] + '</span>' : '') + '</a>'; }).join('') + '</nav>';
       ctx.aksi.statusOps = function () { Kapal.statusOperasi(k); };
       ctx.aksi.cetak = function (el) { Ekspor.menu(el, function () { return Kapal.dokProfil(p); }, { modul: 'KAPAL', ref: id }); };
-      if (FASE2[tab]) { ctx.el.innerHTML = h + Fase2.html(tab); return; }
+      if (window.F2Tab && F2Tab[tab]) { ctx.el.innerHTML = h + '<div data-f2></div>'; return F2Tab[tab](ctx, p, $('[data-f2]', ctx.el)); }
       if (tab === 'ringkasan') h += Kapal.ringkasan(p, ctx) + HalKapal.lini(p);
       else if (tab === 'riwayat') h += HalKapal.riwayat(p);
       else h += '<section class="kartu"><div class="kartu-kepala"><h3>' + esc(tabs.filter(function (t) { return t[0] === tab; })[0][1]) + '</h3><div class="baris">' + HalKapal.tombolTab(tab, p) + '</div></div><div class="kartu-isi" data-tabel="tab"></div></section>';
@@ -192,6 +178,10 @@ var HalKapal = {
         { k: 'urut', l: 'Jabatan', f: function (r) { return '<span class="sel-utama">' + esc(r.jabatan) + '</span>'; } }, { k: 'nama', l: 'Nama' },
         { k: 'ok', l: 'Dokumen', urut: false, f: function (r) { var tot = 0, ok = 0, mas = []; Object.keys(r.sel).forEach(function (c) { tot++; var s = r.sel[c].s; if (s === 'VALID' || s === 'PERMANEN' || s === 'AKAN_KEDALUWARSA') ok++; else mas.push(c.replace('CC-', '')); }); return '<b>' + ok + '/' + tot + '</b>' + (mas.length ? '<span class="sub" style="color:var(--brick)">' + esc(mas.slice(0, 5).join(', ')) + (mas.length > 5 ? '…' : '') + '</span>' : ''); } }
       ] });
+      if (p.pengawakan !== undefined) {
+        el.insertAdjacentHTML('afterbegin', '<div class="mb">' + SafeManning.kartu(p.kapal, p.pengawakan, p.boleh.sm ? { tambah: 1, ubah: 1 } : null) + '</div>');
+        SafeManning.pasangAksi(ctx.aksi);
+      }
       if (kr.jabatan_kosong && kr.jabatan_kosong.length) el.insertAdjacentHTML('afterbegin', '<div class="kotak kotak-peringatan mb">' + ikon('triangle-alert') + '<span>Jabatan sijil belum terisi: ' + esc(kr.jabatan_kosong.join(', ')) + '</span></div>');
     }
     if (tab === 'inspeksi') Tabel.pasang(el, { id: 'kapalIns', rows: p.inspeksi, klik: function (x) { location.hash = (x.jenis_inspeksi === 'GI' ? '#/general-inspection/' : '#/inspeksi/') + encodeURIComponent(x.inspeksi_id); }, kosong: Kosong.html('clipboard-check', 'Belum ada inspeksi', 'Mulai inspeksi untuk kapal ini.'), kolom: [
@@ -202,8 +192,8 @@ var HalKapal = {
     if (tab === 'temuan') Tabel.pasang(el, { id: 'kapalTmn', rows: p.temuan, klik: function (t) { Temuan.detail(t.temuan_id); }, niat: function (t) { return ['temuan.detail', { id: t.temuan_id }]; }, kosong: Kosong.html('circle-check', 'Tidak ada temuan', 'Belum ada temuan untuk kapal ini.'), kolom: Temuan.kolom().filter(function (c) { return c.k !== 'nama_kapal'; }) });
   },
   lini: function (p) {
-    var ik = { SERTIFIKAT: 'badge-check', INSPEKSI: 'clipboard-check', TEMUAN: 'triangle-alert', KRU: 'users', STATUS: 'sliders-horizontal', KELAIKLAUTAN: 'gauge' };
-    var href = function (t) { return t.jenis === 'SERTIFIKAT' ? '#/sertifikat?buka=' + encodeURIComponent(t.ref) : t.jenis === 'INSPEKSI' ? '#/inspeksi/' + encodeURIComponent(t.ref) : t.jenis === 'TEMUAN' ? '#/temuan?buka=' + encodeURIComponent(t.ref) : '#/kapal/' + encodeURIComponent(p.kapal.kapal_id); };
+    var ik = { SERTIFIKAT: 'badge-check', INSPEKSI: 'clipboard-check', TEMUAN: 'triangle-alert', KRU: 'users', STATUS: 'sliders-horizontal', KELAIKLAUTAN: 'gauge', DOCKING: 'anchor', PERBAIKAN: 'wrench' };
+    var href = function (t) { return t.jenis === 'SERTIFIKAT' ? '#/sertifikat?buka=' + encodeURIComponent(t.ref) : t.jenis === 'INSPEKSI' ? '#/inspeksi/' + encodeURIComponent(t.ref) : t.jenis === 'TEMUAN' ? '#/temuan?buka=' + encodeURIComponent(t.ref) : t.jenis === 'DOCKING' && t.ref ? '#/docking/' + encodeURIComponent(t.ref) : t.jenis === 'PERBAIKAN' ? '#/perawatan?buka=' + encodeURIComponent(t.ref) : '#/kapal/' + encodeURIComponent(p.kapal.kapal_id); };
     return '<section class="kartu"><div class="pita-sage"><h3>' + ikon('history') + 'Riwayat Kapal</h3><a class="tebal kecil" href="#/kapal/' + encodeURIComponent(p.kapal.kapal_id) + '?tab=riwayat" style="color:var(--maroon)">Lihat grafik kelaiklautan ' + ikon('arrow-right', 'ik-s') + '</a></div><div class="kartu-isi">' +
       (p.timeline.length ? '<div class="lini">' + p.timeline.slice(0, 12).map(function (t, i) {
         return '<div class="' + (i === 0 ? 'merah' : '') + '"><a class="kartu baris" href="' + href(t) + '" style="color:inherit;text-decoration:none">' + ikon(ik[t.jenis] || 'circle-dot') + '<span class="isi-flex"><b>' + esc(t.judul) + '</b><small class="redup" style="display:block">' + esc(t.jenis.charAt(0) + t.jenis.slice(1).toLowerCase()) + (t.sub ? ' · ' + esc(t.sub) : '') + '</small></span><span class="redup kecil nowrap">' + tgl(t.tgl) + '</span></a></div>';

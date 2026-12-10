@@ -152,7 +152,7 @@ var HalSertifikat = {
       if (ctx.basi()) return;
       Data.prefetch([Sertifikat.RIWAYAT]);
       var q = ctx.q, b = Sesi.boot, semua = HalSertifikat.datar(d);
-      var tampil = q.tampil || ctx.st.tampil || (window.innerWidth < 768 || q.status || q.pita ? 'tabel' : 'matriks');
+      var tampil = q.tampil || ctx.st.tampil || (window.innerWidth < 768 || q.status || q.pita || q.bulan ? 'tabel' : 'matriks');
       var bolehTambah = Sesi.boleh('SERTIFIKAT', 'tambah');
       var kategori = Object.keys(kelompokkan(d.jenis, 'kategori')).sort().map(function (k) { return [k, KATEGORI[k] || k]; });
       var kpi = function (kel, label, kls, n) { return '<a href="#" class="kartu kpi ' + kls + (q.status === kel ? ' aktif-kpi' : '') + '" data-aksi="kpi" data-v="' + kel + '"><b>' + n + '</b><span>' + label + '</span></a>'; };
@@ -166,7 +166,9 @@ var HalSertifikat = {
           (b.kapal.length > 1 ? pilihFilter('kapal_id', 'Kapal', opsiKapal(), q.kapal_id) : '') +
           pilihFilter('kategori', 'Kategori', kategori, q.kategori) +
           pilihFilter('status', 'Status', [['VALID', 'Valid / permanen'], ['AKAN', 'Akan kedaluwarsa'], ['KEDALUWARSA', 'Kedaluwarsa / belum ada'], ['LAIN', 'Lainnya']], q.status) +
-          pilihFilter('pita', 'Sisa hari', [['60', '≤ 60 hari'], ['30', '≤ 30 hari'], ['14', '≤ 14 hari'], ['7', '≤ 7 hari']], q.pita) +
+          pilihFilter('pita', 'Sisa hari', [['30', '≤ 30 hari'], ['14', '≤ 14 hari'], ['7', '≤ 7 hari']], q.pita) +
+          '<div class="fld"><label>Berakhir pada bulan</label><input class="in" type="month" name="bulan" value="' + esc(q.bulan || '') + '" data-ubah="saring"></div>' +
+          (q.bulan ? '<button class="tbl tbl-kecil" data-aksi="rekapBulan" title="Rekap sertifikat kapal & dokumen kru bulan ini, kirim ke email & WhatsApp">' + ikon('send', 'ik-s') + 'Rekap ' + esc(V21.namaBulan(q.bulan)) + '</button>' : '') +
           cariFilter(q.q, 'Cari sertifikat / nomor') +
           '<button class="tbl tbl-kecil tbl-hantu" data-aksi="reset">' + ikon('rotate-ccw', 'ik-s') + 'Reset</button>' +
           '<button class="tbl tbl-kecil" data-aksi="segarkan" title="Ambil data terbaru dari server">' + ikon('refresh-cw', 'ik-s') + 'Segarkan</button></div>' +
@@ -181,6 +183,7 @@ var HalSertifikat = {
           if (q.kategori && r.kategori !== q.kategori) return false;
           if (q.status && r.kel !== q.status) return false;
           if (q.pita && !(r.sisa != null && r.sisa >= 0 && r.sisa <= +q.pita)) return false;
+          if (q.bulan && String(r.tgl || '').slice(0, 7) !== q.bulan) return false;
           if (t && (r.nama_jenis + ' ' + r.kode_jenis + ' ' + r.nomor + ' ' + r.nama_kapal).toLowerCase().indexOf(t) < 0) return false;
           return true;
         });
@@ -226,7 +229,8 @@ var HalSertifikat = {
       };
       function buka(r) { if (r.id) Sertifikat.detail(r.id); else if (bolehTambah) Sertifikat.form({ kapal_id: r.kapal_id, kode_jenis: r.kode_jenis }); }
       var ubahQ = function (perubahan) { var nq = Object.assign({}, q, perubahan); gantiQ(ctx, nq); q = ctx.q; };
-      ctx.aksi.saring = function (el) { var p = {}; p[el.name] = el.value; if (el.name === 'cabang_id') p.kapal_id = ''; ubahQ(p); if (el.name === 'cabang_id') { ctx.muatUlang(); return; } gambar(); };
+      ctx.aksi.saring = function (el) { var p = {}; p[el.name] = el.value; if (el.name === 'cabang_id') p.kapal_id = ''; ubahQ(p); if (el.name === 'cabang_id' || el.name === 'bulan') { ctx.muatUlang(); return; } gambar(); };
+      ctx.aksi.rekapBulan = function () { V21.rekapBulanan(q.bulan, q.kapal_id); };
       ctx.aksi.cari = debounce(function (el) { ubahQ({ q: el.value }); gambar(); }, 160);
       ctx.aksi.kpi = function (el) { var v = el.getAttribute('data-v'); ubahQ({ status: q.status === v ? '' : v }); ctx.muatUlang(); };
       ctx.aksi.reset = function () { gantiQ(ctx, tampil !== 'matriks' ? { tampil: tampil } : {}); ctx.muatUlang(); };
@@ -238,7 +242,7 @@ var HalSertifikat = {
         Ekspor.menu(el, function () {
           var rows = urutkan(saring(), 'nama_kapal');
           return { judul: 'Monitoring Sertifikat Kapal', lanskap: true, nama: 'Sertifikat_Kapal_' + hariIni(),
-            meta: [['Per tanggal', tgl(d.hari, true)], ['Jumlah baris', rows.length], ['Filter', [q.kapal_id ? Sesi.namaKapal(q.kapal_id) : '', q.kategori ? KATEGORI[q.kategori] || q.kategori : '', q.status || '', q.pita ? '≤ ' + q.pita + ' hari' : ''].filter(Boolean).join(', ') || 'Semua']],
+            meta: [['Per tanggal', tgl(d.hari, true)], ['Jumlah baris', rows.length], ['Filter', [q.kapal_id ? Sesi.namaKapal(q.kapal_id) : '', q.kategori ? KATEGORI[q.kategori] || q.kategori : '', q.status || '', q.pita ? '≤ ' + q.pita + ' hari' : '', q.bulan ? 'berakhir ' + V21.namaBulan(q.bulan) : ''].filter(Boolean).join(', ') || 'Semua']],
             bagian: [{ judul: 'Ringkasan', kv: [['Valid', d.ringkas.VALID], ['Akan kedaluwarsa', d.ringkas.AKAN], ['Kedaluwarsa / belum ada', d.ringkas.KEDALUWARSA], ['Lainnya', d.ringkas.LAIN]] },
               { judul: 'Daftar sertifikat', waMaks: 40, tabel: { kepala: ['Kapal', 'Sertifikat', 'Kategori', 'Nomor', 'Berlaku s.d.', 'Sisa hari', 'Status'],
                 baris: rows.map(function (r) { return [r.nama_kapal, r.nama_jenis, KATEGORI[r.kategori] || r.kategori, r.nomor, r.tgl, r.sisa == null ? '' : r.sisa, LABEL.dokumen[r.status] || r.status]; }) } }] };
