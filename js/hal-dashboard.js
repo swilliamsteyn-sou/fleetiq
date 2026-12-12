@@ -16,7 +16,7 @@ var FilterArmada = {
       (o.kapal !== false ? pilih('kapal_id', 'Kapal', kap.map(function (k) { return [k.kapal_id, k.nama_kapal]; }), q.kapal_id) : '') +
       (o.tambahan || '') +
       '<div class="isi-flex"></div>' + (o.waktu ? '<span class="info-baris">' + ikon('clock', 'ik-s') + 'Diperbarui ' + esc(String(o.waktu).slice(11, 16)) + ' WIT</span>' : '') +
-      '<button class="tbl tbl-kecil" data-aksi="segarkan" title="Ambil data terbaru dari server">' + ikon('refresh-cw', 'ik-s') + 'Segarkan</button></div>';
+      (o.tombol || '') + '<button class="tbl tbl-kecil" data-aksi="segarkan" title="Ambil data terbaru dari server">' + ikon('refresh-cw', 'ik-s') + 'Segarkan</button></div>';
   },
   /** Pasang aksi filter & segarkan pada ctx. */
   pasang: function (ctx, kunciMuat) {
@@ -152,27 +152,60 @@ var Dash = {
     var dS = d.donut_sertifikat, dK = d.donut_kru, W = WARNA.status;
     var seg = function (x) { return [{ l: 'Valid', v: x.VALID, w: W.VALID }, { l: 'Akan kedaluwarsa', v: x.AKAN, w: W.AKAN }, { l: 'Kedaluwarsa / belum ada', v: x.KEDALUWARSA, w: W.KEDALUWARSA }, { l: 'Lainnya', v: x.LAIN, w: W.LAIN }]; };
     var pitaH = d.pita_hari || [60, 30, 14, 7];
-    var h = FilterArmada.html(ctx.q, {}) +
-      '<div class="grid g2 mb"><section class="kartu"><div class="kartu-kepala"><h3>' + ikon('badge-check') + 'Sertifikat Kapal</h3><a class="kecil tebal" href="#/sertifikat">Matriks ' + ikon('arrow-right', 'ik-s') + '</a></div><div class="kartu-isi">' + Grafik.donat(seg(dS), null, 'sertifikat') + '</div></section>' +
-      '<section class="kartu"><div class="kartu-kepala"><h3>' + ikon('users') + 'Dokumen Kru (wajib)</h3><a class="kecil tebal" href="#/kru?tampil=matriks">Matriks ' + ikon('arrow-right', 'ik-s') + '</a></div><div class="kartu-isi">' + Grafik.donat(seg(dK), null, 'dokumen') + '</div></section></div>' +
-      '<section class="kartu mb"><div class="kartu-kepala"><h3>' + ikon('calendar-clock') + 'Akan Kedaluwarsa (≤ ' + pitaH[0] + ' hari)</h3><div class="segmen">' + pitaH.map(function (x) { return '<button data-aksi="pita" data-h="' + x + '" class="' + ((ctx.st.pita || pitaH[0]) == x ? 'aktif' : '') + '">≤ ' + x + ' h</button>'; }).join('') + '</div></div><div class="kartu-isi" data-tabel="pita"></div></section>' +
-      '<div class="grid g2 mb"><section class="kartu"><div class="kartu-kepala"><h3>' + ikon('circle-x') + 'Sudah Kedaluwarsa (' + d.jumlah_kedaluwarsa + ')</h3></div><div class="kartu-isi" data-tabel="lewat"></div></section>' +
-      '<section class="kartu"><div class="kartu-kepala"><h3>' + ikon('user') + 'Kru dengan Dokumen Tidak Valid (' + d.jumlah_kru_tidak_valid + ')</h3></div><div class="kartu-isi" data-tabel="kruTV"></div></section></div>' +
-      (d.pengawakan && d.pengawakan.length ? '<section class="kartu mb"><div class="kartu-kepala"><h3>' + ikon('shield-check') + 'Pengawakan vs Safe Manning</h3><a class="kecil tebal" href="#/kru?tampil=sm">Rincian ' + ikon('arrow-right', 'ik-s') + '</a></div><div class="kartu-isi"><div class="tabel-wadah m-polos"><table class="tb tb-padat kartu-m"><thead><tr><th>Kapal</th><th>Safe Manning</th><th class="angka">Minimum</th><th class="angka">On board</th><th class="angka">Posisi kosong</th><th class="angka">Ijazah kurang</th><th>Masalah</th></tr></thead><tbody>' +
+    // v2.3: filter jenis dokumen (Semua / Sertifikat kapal / Dokumen kru) + ekspor
+    var jenis = ({ kapal: 'kapal', kru: 'kru' })[ctx.q.jenis] || '', adaKapal = jenis !== 'kru', adaKru = jenis !== 'kapal';
+    var cocok = function (r) { return !jenis || (jenis === 'kapal' ? r.asal === 'KAPAL' : r.asal === 'KRU'); };
+    var nLewat = jenis ? d.kedaluwarsa.filter(cocok).length + (d.jumlah_kedaluwarsa > d.kedaluwarsa.length ? '+' : '') : d.jumlah_kedaluwarsa;
+    var filterJenis = '<div class="fld"><label>Jenis dokumen</label><select class="in" data-ubah="jenisDok" name="jenis">' +
+      [['', 'Semua'], ['kapal', 'Sertifikat kapal'], ['kru', 'Dokumen kru']].map(function (x) { return '<option value="' + x[0] + '"' + (x[0] === jenis ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select></div>';
+    var tombolEkspor = '<button class="tbl tbl-kecil" data-aksi="ekspor" title="Ekspor ke PDF, Excel, Word, CSV atau WhatsApp">' + ikon('download', 'ik-s') + 'Ekspor</button>';
+    var kartuKapal = '<section class="kartu"><div class="kartu-kepala"><h3>' + ikon('badge-check') + 'Sertifikat Kapal</h3><a class="kecil tebal" href="#/sertifikat">Matriks ' + ikon('arrow-right', 'ik-s') + '</a></div><div class="kartu-isi">' + Grafik.donat(seg(dS), null, 'sertifikat') + '</div></section>';
+    var kartuKru = '<section class="kartu"><div class="kartu-kepala"><h3>' + ikon('users') + 'Dokumen Kru (wajib)</h3><a class="kecil tebal" href="#/kru?tampil=matriks">Matriks ' + ikon('arrow-right', 'ik-s') + '</a></div><div class="kartu-isi">' + Grafik.donat(seg(dK), null, 'dokumen') + '</div></section>';
+    var h = FilterArmada.html(ctx.q, { tambahan: filterJenis, tombol: tombolEkspor }) +
+      (jenis ? '<div class="mb">' + (adaKapal ? kartuKapal : kartuKru) + '</div>' : '<div class="grid g2 mb">' + kartuKapal + kartuKru + '</div>') +
+      '<section class="kartu mb"><div class="kartu-kepala"><h3>' + ikon('calendar-clock') + (jenis === 'kapal' ? 'Sertifikat Kapal ' : jenis === 'kru' ? 'Dokumen Kru ' : '') + 'Akan Kedaluwarsa (≤ ' + pitaH[0] + ' hari)</h3><div class="segmen">' + pitaH.map(function (x) { return '<button data-aksi="pita" data-h="' + x + '" class="' + ((ctx.st.pita || pitaH[0]) == x ? 'aktif' : '') + '">≤ ' + x + ' h</button>'; }).join('') + '</div></div><div class="kartu-isi" data-tabel="pita"></div></section>' +
+      '<div class="' + (adaKru ? 'grid g2 ' : '') + 'mb"><section class="kartu"><div class="kartu-kepala"><h3>' + ikon('circle-x') + 'Sudah Kedaluwarsa (' + nLewat + ')</h3></div><div class="kartu-isi" data-tabel="lewat"></div></section>' +
+      (adaKru ? '<section class="kartu"><div class="kartu-kepala"><h3>' + ikon('user') + 'Kru dengan Dokumen Tidak Valid (' + d.jumlah_kru_tidak_valid + ')</h3></div><div class="kartu-isi" data-tabel="kruTV"></div></section>' : '') + '</div>' +
+      (adaKru && d.pengawakan && d.pengawakan.length ? '<section class="kartu mb"><div class="kartu-kepala"><h3>' + ikon('shield-check') + 'Pengawakan vs Safe Manning</h3><a class="kecil tebal" href="#/kru?tampil=sm">Rincian ' + ikon('arrow-right', 'ik-s') + '</a></div><div class="kartu-isi"><div class="tabel-wadah m-polos"><table class="tb tb-padat kartu-m"><thead><tr><th>Kapal</th><th>Safe Manning</th><th class="angka">Minimum</th><th class="angka">On board</th><th class="angka">Posisi kosong</th><th class="angka">Ijazah kurang</th><th>Masalah</th></tr></thead><tbody>' +
         d.pengawakan.map(function (x) {
           return '<tr class="klik" onclick="location.hash=\'#/kru?tampil=sm&kapal_id=' + encodeURIComponent(x.kapal_id) + '\'"><td data-l="Kapal"><b>' + esc(x.nama_kapal) + '</b></td>' + (x.ada_sm ? '<td data-l="Safe Manning">' + esc(x.nomor) + ' ' + pil('dokumen', x.status_sm) + '</td><td class="angka" data-l="Minimum">' + x.minimum + '</td><td class="angka" data-l="On board">' + x.onboard + '</td>' +
             '<td class="angka" data-l="Posisi kosong"><b style="color:' + (x.kurang ? 'var(--brick)' : 'var(--laik)') + '">' + x.kurang + '</b></td><td class="angka" data-l="Ijazah kurang"><b style="color:' + (x.ijazah_kurang ? '#8a6a10' : 'var(--laik)') + '">' + x.ijazah_kurang + '</b></td>' +
             '<td data-l="Masalah" class="kecil">' + (x.masalah.length ? esc(x.masalah.slice(0, 3).map(function (m) { return m.label + (m.kurang ? ' kurang ' + m.kurang : '') + (m.ijazah_kurang ? ' (' + m.ijazah_kurang + ' ijazah < ' + m.ijazah + ')' : ''); }).join('; ')) + (x.masalah.length > 3 ? ' …' : '') : '<span style="color:var(--laik)">Memenuhi</span>') + '</td>'
             : '<td colspan="6" class="redup kecil">Belum ada data Safe Manning</td>') + '</tr>';
         }).join('') + '</tbody></table></div></div></section>' : '') +
-      '<div class="grid g2"><section class="kartu"><div class="kartu-kepala"><h3>' + ikon('shield-check') + 'Kompetensi & PKL</h3></div><div class="kartu-isi"><div class="dl">' +
+      (!adaKru ? '' : '<div class="grid g2"><section class="kartu"><div class="kartu-kepala"><h3>' + ikon('shield-check') + 'Kompetensi & PKL</h3></div><div class="kartu-isi"><div class="dl">' +
         Object.keys(d.kompetensi || {}).map(function (k) { var x = d.kompetensi[k]; return '<div><dt>' + esc(k) + '</dt><dd>' + (typeof x === 'object' ? Object.keys(x).map(function (s) { return esc(s) + ': ' + esc(x[s]); }).join(' · ') : esc(x)) + '</dd></div>'; }).join('') +
       '</div></div></section>' +
       '<section class="kartu"><div class="kartu-kepala"><h3>' + ikon('book-user') + 'Buku Pelaut</h3><a class="kecil tebal" href="#/buku-pelaut">Kelola ' + ikon('arrow-right', 'ik-s') + '</a></div><div class="kartu-isi"><div class="dl">' +
         Object.keys(d.buku || {}).map(function (k) { var x = d.buku[k]; return '<div><dt>' + esc(k.replace(/_/g, ' ')) + '</dt><dd>' + (typeof x === 'object' ? Object.keys(x).map(function (s) { return esc(LABEL.posisi[s] || s) + ': ' + esc(x[s]); }).join(' · ') : esc(x)) + '</dd></div>'; }).join('') +
-      '</div></div></section></div>';
+      '</div></div></section></div>');
     ctx.aksi.pita = function (el) { ctx.st.pita = +el.getAttribute('data-h'); ctx.muatUlang(); };
+    ctx.aksi.jenisDok = function (el) { var q = Object.assign({}, ctx.q); if (el.value) q.jenis = el.value; else delete q.jenis; ctx.pergi(q); };
+    ctx.aksi.ekspor = function (el) {
+      Ekspor.menu(el, function () {
+        return Q('dash.sertikru', Object.assign({}, FilterArmada.dari(ctx.q), { lengkap: 1 })).then(function (L) { return Dash.dokSertikru(L, jenis, ctx.q); });
+      }, { modul: 'DASHBOARD', ref: 'sertikru' + (jenis ? ':' + jenis : '') });
+    };
     return h;
+  },
+  /** Dokumen ekspor Dashboard Sertifikat & Kru (v2.3). jenis: '' | 'kapal' | 'kru'. */
+  dokSertikru: function (L, jenis, q) {
+    var lbl = function (s) { return LABEL.dokumen[s] || s || ''; }, sisa = function (v) { return v == null ? '' : v; };
+    var cak = q.kapal_id ? (Sesi.peta.kapal[q.kapal_id] || {}).nama_kapal || q.kapal_id : q.cabang_id ? 'Cabang ' + ((Sesi.peta.cabang[q.cabang_id] || {}).nama || q.cabang_id) : q.regional_id ? 'Regional ' + q.regional_id : 'Semua kapal';
+    var ring = function (x) { return [x.VALID, x.AKAN, x.KEDALUWARSA, x.LAIN]; };
+    var judulJ = jenis === 'kapal' ? 'Sertifikat Kapal' : jenis === 'kru' ? 'Dokumen Kru' : 'Sertifikat Kapal & Dokumen Kru';
+    var bagian = [{ judul: 'Ringkasan', tabel: { kepala: ['Kelompok', 'Valid', 'Akan kedaluwarsa', 'Kedaluwarsa / belum ada', 'Lainnya'],
+      baris: [].concat(jenis !== 'kru' ? [['Sertifikat kapal'].concat(ring(L.donut_sertifikat))] : [], jenis !== 'kapal' ? [['Dokumen kru (wajib)'].concat(ring(L.donut_kru))] : []) } }];
+    if (jenis !== 'kru') bagian.push({ judul: 'Sertifikat Kapal', waMaks: 40, tabel: { kepala: ['Kapal', 'Kode', 'Sertifikat', 'Nomor', 'Berakhir', 'Sisa (hari)', 'Status'],
+      baris: L.daftar_kapal.map(function (r) { return [r.nama_kapal, r.kode, r.nama, r.nomor, r.tgl ? tgl(r.tgl) : '', sisa(r.sisa), lbl(r.status)]; }) } });
+    if (jenis !== 'kapal') {
+      bagian.push({ judul: 'Dokumen Kru (wajib)', waMaks: 40, tabel: { kepala: ['Kru', 'Jabatan', 'Kapal', 'Kode', 'Dokumen', 'Berakhir', 'Sisa (hari)', 'Status'],
+        baris: L.daftar_kru.map(function (r) { return [r.nama_kru, r.jabatan, r.nama_kapal, String(r.kode).replace('CC-', ''), r.nama, r.tgl ? tgl(r.tgl) : '', sisa(r.sisa), lbl(r.status)]; }) } });
+      bagian.push({ judul: 'Kru dengan Dokumen Tidak Valid', waMaks: 30, tabel: { kepala: ['Kru', 'Jabatan', 'Kapal', 'Jumlah', 'Dokumen bermasalah'],
+        baris: L.kru_tidak_valid.map(function (r) { return [r.nama, r.jabatan, r.nama_kapal, r.masalah.length, r.masalah.map(function (m) { return String(m.kode).replace('CC-', '') + ' (' + lbl(m.status) + ')'; }).join('; ')]; }) } });
+    }
+    return { judul: 'Monitoring ' + judulJ, sub: cak, lanskap: true, nama: 'Monitoring_' + judulJ.replace(/[^A-Za-z]+/g, '_') + '_' + hariIni(),
+      meta: [['Per tanggal', tgl(hariIni(), true)], ['Cakupan', cak], ['Jenis', jenis === 'kapal' ? 'Sertifikat kapal' : jenis === 'kru' ? 'Dokumen kru' : 'Semua']], bagian: bagian };
   },
   pasangSertikru: function (ctx, d) {
     var batas = ctx.st.pita || (d.pita_hari || [60])[0];
@@ -182,9 +215,10 @@ var Dash = {
       { k: 'sisa', l: 'Sisa', kls: 'angka', f: function (r) { return '<b style="color:' + (r.sisa < 0 ? 'var(--brick)' : r.sisa <= 14 ? '#8a6a10' : 'inherit') + '">' + sisaTeks(r.sisa) + '</b>'; } }
     ];
     var buka = function (r) { if (r.asal === 'KAPAL') Sertifikat.detail(r.ref); else Kru.detail(r.crew_id); };
-    Tabel.pasang($('[data-tabel=pita]', ctx.el), { id: 'dashPita', rows: d.pita.filter(function (r) { return r.sisa <= batas; }), kolom: kolomDok, klik: buka, batas: 25 });
-    Tabel.pasang($('[data-tabel=lewat]', ctx.el), { id: 'dashLewat', rows: d.kedaluwarsa, kolom: kolomDok, klik: buka, batas: 15 });
-    Tabel.pasang($('[data-tabel=kruTV]', ctx.el), { id: 'dashKruTV', rows: d.kru_tidak_valid, batas: 15, kolom: [
+    var jenis = ({ kapal: 'KAPAL', kru: 'KRU' })[ctx.q.jenis] || '', cocok = function (r) { return !jenis || r.asal === jenis; };
+    Tabel.pasang($('[data-tabel=pita]', ctx.el), { id: 'dashPita', rows: d.pita.filter(function (r) { return r.sisa <= batas && cocok(r); }), kolom: kolomDok, klik: buka, batas: 25 });
+    Tabel.pasang($('[data-tabel=lewat]', ctx.el), { id: 'dashLewat', rows: d.kedaluwarsa.filter(cocok), kolom: kolomDok, klik: buka, batas: 15 });
+    if ($('[data-tabel=kruTV]', ctx.el)) Tabel.pasang($('[data-tabel=kruTV]', ctx.el), { id: 'dashKruTV', rows: d.kru_tidak_valid, batas: 15, kolom: [
       { k: 'nama', l: 'Kru', f: function (r) { return '<span class="sel-utama">' + esc(r.nama) + '</span><span class="sub">' + esc(r.jabatan) + '</span>'; } },
       { k: 'nama_kapal', l: 'Kapal' },
       { k: 'masalah', l: 'Masalah', urut: false, f: function (r) { return r.masalah.slice(0, 3).map(function (m) { return '<span class="pil ' + KELAS_PIL.dokumen[m.status] + '" style="margin:1px">' + esc(m.kode.replace('CC-', '')) + '</span>'; }).join(' ') + (r.masalah.length > 3 ? ' <span class="redup kecil">+' + (r.masalah.length - 3) + '</span>' : ''); } }

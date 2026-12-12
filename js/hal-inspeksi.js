@@ -412,7 +412,7 @@ var HalIns = {
       h += '<div class="jawab">' + (teks ? '<b>' + esc(teks) + '</b>' : '<span class="redup">' + (S.impor ? 'Tidak ada temuan di rekap' : 'Belum dijawab') + '</span>') + (c === 'NOK' ? ' ' + klas(j.kl) : c === 'OK' ? ' <span class="pil p-laik">Memenuhi</span>' : '') + '</div>';
       if (j.u) h += '<div class="kecil mt-s" style="white-space:pre-line"><b>Temuan:</b> ' + esc(j.u) + '</div>';
       if (j.n) h += '<div class="kecil mt-s redup">Catatan: ' + esc(j.n) + '</div>';
-      if (j.f && j.f.length) h += '<div class="foto-item">' + j.f.map(function (f, n) { return '<a href="#" class="bk" data-lihat-berkas="' + esc(f) + '">' + ikon('image', 'ik-s') + 'Foto ' + (n + 1) + '</a>'; }).join('') + '</div>';
+      if (j.f && j.f.length) h += '<div class="foto-item">' + j.f.map(function (f, n) { return '<a href="#" class="bk" data-lihat-berkas="' + esc(f) + '">' + ikon('image', 'ik-s') + 'Bukti ' + (n + 1) + '</a>'; }).join('') + '</div>';
       return h + '</div>';
     }
     if (DINILAI[it.t] || (it.t === 'PILIHAN' && opsi.length)) {
@@ -435,8 +435,8 @@ var HalIns = {
       h += '<div class="draf-temuan"><div class="baris-antara bungkus"><b class="kecil">' + ikon('triangle-alert', 'ik-s') + ' Draf temuan otomatis</b><div class="klas-pilih">' +
         ['CRITICAL', 'MAJOR', 'MINOR', 'OBSERVATION'].map(function (x) { return '<button type="button" class="' + (kl === x ? 'pilih' : '') + '" data-aksi="klas" data-k="' + k + '" data-v="' + x + '">' + LABEL.klasifikasi[x] + '</button>'; }).join('') + '</div></div>' +
         '<textarea class="in mt-s" rows="2" data-ketik="isi" data-k="' + k + '" data-f="u" placeholder="Uraian temuan (bila kosong: &quot;Tidak memenuhi: ' + esc(it.u.slice(0, 60)) + '&quot;)">' + esc(j.u || '') + '</textarea>' +
-        '<div class="foto-item">' + (j.f || []).map(function (f, n) { return '<span class="bk">' + ikon('image', 'ik-s') + '<a href="#" data-lihat-berkas="' + esc(f) + '">Foto ' + (n + 1) + '</a><button type="button" class="tbl tbl-hantu tbl-kecil tbl-ikon" data-aksi="hapusFoto" data-k="' + k + '" data-f="' + esc(f) + '" aria-label="Hapus foto">' + ikon('x', 'ik-s') + '</button></span>'; }).join('') +
-        '<label class="tbl tbl-kecil' + (it.wf && !(j.f || []).length ? ' tbl-utama' : '') + '">' + ikon('camera', 'ik-s') + (it.wf ? 'Foto (wajib)' : 'Tambah foto') + '<input type="file" accept="image/*" capture="environment" hidden data-ubah="foto" data-k="' + k + '"></label></div></div>';
+        '<div class="foto-item">' + (j.f || []).map(function (f, n) { return '<span class="bk">' + ikon('image', 'ik-s') + '<a href="#" data-lihat-berkas="' + esc(f) + '">Bukti ' + (n + 1) + '</a><button type="button" class="tbl tbl-hantu tbl-kecil tbl-ikon" data-aksi="hapusFoto" data-k="' + k + '" data-f="' + esc(f) + '" aria-label="Hapus foto">' + ikon('x', 'ik-s') + '</button></span>'; }).join('') +
+        '<label class="tbl tbl-kecil' + (it.wf && !(j.f || []).length ? ' tbl-utama' : '') + '">' + ikon('camera', 'ik-s') + (it.wf ? 'Foto/video (wajib)' : 'Foto / video') + '<input type="file" accept="image/*,video/*" hidden data-ubah="foto" data-k="' + k + '"></label></div></div>';
     }
     var tampilCatatan = c === 'NA' || c === 'NV' || j.n || S.catatanBuka[it.k];
     h += tampilCatatan ? '<div class="catatan-item fld"><label class="kecil">' + (c === 'NA' ? 'Alasan tidak berlaku <span class="wajib">*</span>' : 'Catatan') + '</label><textarea class="in" data-ketik="isi" data-k="' + k + '" data-f="n" placeholder="' + (c === 'NA' ? 'Mengapa item ini tidak berlaku untuk kapal ini?' : 'Catatan tambahan') + '">' + esc(j.n || '') + '</textarea></div>'
@@ -568,9 +568,11 @@ var HalIns = {
     A.bukaCatatan = function (el) { var k = el.getAttribute('data-k'); S.catatanBuka[k] = 1; HalIns.gambarItem(S, k); var t = ctx.el.querySelector('[data-item="' + k + '"] textarea[data-f="n"]'); if (t) t.focus(); };
     A.foto = function (el) {
       var k = el.getAttribute('data-k'), file = el.files && el.files[0]; if (!file) return;
-      if (navigator.onLine === false) { Toast.awas('Foto memerlukan koneksi. Jawaban tetap tersimpan di perangkat; tambahkan foto saat sinyal kembali.'); return; }
+      if (navigator.onLine === false) { Toast.awas('Foto/video memerlukan koneksi. Jawaban tetap tersimpan di perangkat; tambahkan bukti saat sinyal kembali.'); return; }
       var lbl = el.closest('label'); lbl.classList.add('sibuk');
-      Berkas.unggah(file, 'INSPEKSI', x.kapal_id).then(function (r) { ubah(k, { f: (S.jw[k].f || []).concat([r.berkas_id]) }); Toast.ok('Foto terunggah.'); })
+      if (Berkas.apakahVideo(file)) Toast.info('Mengunggah video… tetap di halaman ini sampai selesai.');
+      Berkas.unggah(file, 'INSPEKSI', x.kapal_id, function (pr) { lbl.setAttribute('title', pr + '%'); var t = lbl.querySelector('.ik'); if (t && t.nextSibling) t.nextSibling.textContent = 'Video ' + pr + '%'; })
+        .then(function (r) { ubah(k, { f: (S.jw[k].f || []).concat([r.berkas_id]) }); Toast.ok(Berkas.apakahVideo(file) ? 'Video terunggah.' : 'Foto terunggah.'); })
         .catch(function (er) { lbl.classList.remove('sibuk'); Toast.galat(er); });
     };
     A.hapusFoto = function (el) { var k = el.getAttribute('data-k'), f = el.getAttribute('data-f'); ubah(k, { f: (S.jw[k].f || []).filter(function (z) { return z !== f; }) }); };
@@ -643,7 +645,11 @@ var HalIns = {
     A.arsip = function (btn) { Laci.konfirmasi({ judul: 'Arsipkan inspeksi?', pesan: 'Inspeksi dipindahkan ke arsip.', ya: 'Arsipkan' }).then(function (ok) { if (ok) alur('ARSIP', {}, 'Inspeksi diarsipkan.', btn).catch(Toast.galat.bind(Toast)); }); };
     A.kembalikan = function (btn) { Laci.konfirmasi({ judul: 'Kembalikan ke pelaksana?', pesan: 'Inspeksi kembali menjadi Draft agar diperbaiki. Temuan terbuka kembali menjadi draf.', alasan: true, alasanWajib: true, ya: 'Kembalikan' }).then(function (a) { if (a) alur('KEMBALIKAN', { alasan: a }, 'Inspeksi dikembalikan ke pelaksana.', btn).catch(Toast.galat.bind(Toast)); }); };
     A.lainnya = function (el) { menuTarik(el, [{ t: 'Batalkan inspeksi', ikon: 'trash-2', bahaya: true, fn: function () { Laci.konfirmasi({ judul: 'Batalkan inspeksi?', pesan: 'Inspeksi Draft ini dibatalkan beserta draf temuannya. Tindakan tercatat di audit.', bahaya: true, ya: 'Batalkan' }).then(function (ok) { if (ok) alur('BATAL', {}, 'Inspeksi dibatalkan.').catch(Toast.galat.bind(Toast)); }); } }]); };
-    A.laporan = function (el) { Ekspor.menu(el, function () { return S.kirim().then(function () { return Inspeksi.dokLaporan(id); }); }, { modul: 'INSPEKSI', ref: id }); };
+    A.laporan = function (el) {
+      // inspeksi SPM template 2027.1: tersedia ekspor ke formulir resmi NR-301.00.02 (tata letak asli, terisi otomatis)
+      var spm = typeof SpmDocx !== 'undefined' && SpmDocx.cocok(x) ? [{ t: 'Formulir SPM NR-301.00.02 (.docx)', ikon: 'file-text', fn: function () { S.kirim().then(function () { return SpmDocx.ekspor(id); }).catch(Toast.galat.bind(Toast)); } }] : [];
+      Ekspor.menu(el, function () { return S.kirim().then(function () { return Inspeksi.dokLaporan(id); }); }, { modul: 'INSPEKSI', ref: id, tambahan: spm });
+    };
     // kirim sebelum meninggalkan halaman / menutup tab
     if (!HalIns._pasangPergi) {
       HalIns._pasangPergi = true;

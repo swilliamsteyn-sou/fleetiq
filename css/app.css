@@ -491,3 +491,32 @@ body.padat .mb { margin-bottom: 12px; }
 .sm-form input, .sm-form select { width: 100%; min-width: 70px; padding: 6px 8px; border: 1px solid var(--sand); border-radius: 8px; background: #fff; font: inherit; }
 .sm-form input.salah, .sm-form select.salah { border-color: var(--brick); box-shadow: 0 0 0 2px rgba(166,63,60,.15); }
 details summary { cursor: pointer; }
+
+/* ---------- v2.3: kerangka HP tetap, tanpa geser kiri-kanan, header halaman lengket ---------- */
+:root { --atas: var(--header); }
+html { overflow-x: hidden; overscroll-behavior-x: none; }
+@supports (overflow: clip) { html, body { overflow-x: clip; } }
+#app, .tata, .utama, #isi, .hal { max-width: 100%; }
+.hal { min-width: 0; }
+.hal img, .hal video { max-width: 100%; }
+.kepala-hal > * { min-width: 0; max-width: 100%; }
+.baris > .segmen, .kepala-hal .segmen, .filter-bar > .segmen { min-width: 0; }
+/* Header halaman (judul menu + tombol aksi) tetap di atas saat digulir — semua menu. */
+#isi > .hal > .kepala-hal:first-child { position: sticky; top: var(--atas); z-index: 25; margin: -22px -26px 18px; padding: 18px 26px 14px; background: var(--parchment); transition: box-shadow .15s, padding .15s; }
+body.gulir-hal #isi > .hal > .kepala-hal:first-child { padding-top: 10px; padding-bottom: 10px; box-shadow: 0 1px 0 var(--sand), 0 8px 16px -8px rgba(60, 40, 30, .14); }
+body.gulir-hal #isi > .hal > .kepala-hal:first-child p { display: none; }
+body.gulir-hal #isi > .hal > .kepala-hal:first-child h1 { font-size: 22px; }
+@media (max-width: 767px) {
+  :root { --atas: calc(var(--header) + env(safe-area-inset-top, 0px)); }
+  /* Header & navigasi bawah terkunci di layar (tidak ikut tergulir / tergeser). */
+  .hdr { position: fixed; top: 0; left: 0; right: 0; height: var(--atas); padding-top: env(safe-area-inset-top, 0px); }
+  #pitaJaringan { margin-top: var(--atas); }
+  .tata { min-height: calc(100vh - var(--atas)); }
+  .bawah { width: 100%; max-width: 100vw; }
+  #isi > .hal > .kepala-hal:first-child { margin: -16px -14px 14px; padding: 12px 14px 10px; }
+  body.gulir-hal #isi > .hal > .kepala-hal:first-child { padding-top: 8px; padding-bottom: 8px; }
+  body.gulir-hal #isi > .hal > .kepala-hal:first-child h1 { font-size: 19px; }
+  body.gulir-hal #isi > .hal > .kepala-hal:first-child .baris .tbl { padding-top: 6px; padding-bottom: 6px; }
+  html { scroll-padding-top: calc(var(--atas) + 70px); }
+}
+@media print { #isi > .hal > .kepala-hal:first-child { position: static; margin: 0 0 12px; padding: 0; box-shadow: none; } #pitaJaringan { margin-top: 0; } }

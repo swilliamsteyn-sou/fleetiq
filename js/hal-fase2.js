@@ -774,9 +774,9 @@ var Ops = {
     return '<section class="kartu mb"><div class="kartu-kepala"><h3>' + ikon(st.sumber_terisi ? 'cloud-check' : 'cloud-off') + 'Sinkron aplikasi operasional</h3><div class="baris">' +
       (st.boleh.sinkron && st.sumber_terisi ? '<button class="tbl tbl-kecil tbl-utama" data-aksi="sinkron">' + ikon('refresh-cw', 'ik-s') + 'Sinkron sekarang</button>' : '') + '</div></div><div class="kartu-isi">' +
       '<div class="dl"><div><dt>Sumber</dt><dd>' + (st.sumber_terisi ? '<span class="pil p-laik">Terhubung</span>' : '<span class="pil p-abu">Belum diatur</span>') + '</dd></div>' +
-      '<div><dt>Sinkron otomatis</dt><dd>' + (st.aktif ? 'Tiap jam' : 'Nonaktif') + '</dd></div><div><dt>Sheet sumber</dt><dd>' + esc(st.sheet.perjalanan) + ' · ' + esc(st.sheet.bbm) + '</dd></div>' +
+      '<div><dt>Sinkron otomatis</dt><dd>' + (st.aktif ? 'Tiap jam + saat menu dibuka' : 'Nonaktif') + '</dd></div><div><dt>Ikuti hapus di sumber</dt><dd>' + (st.cermin ? '<span class="pil p-laik">Aktif</span>' : '<span class="pil p-abu">Nonaktif</span>') + '</dd></div><div><dt>Sinkron terakhir</dt><dd>' + (st.terakhir_sinkron ? tglJam(st.terakhir_sinkron) : '–') + '</dd></div><div><dt>Sheet sumber</dt><dd>' + esc(st.sheet.perjalanan) + ' · ' + esc(st.sheet.bbm) + '</dd></div>' +
       '<div><dt>Data tersimpan</dt><dd>' + angka(st.jumlah.perjalanan, 0) + ' trip · ' + angka(st.jumlah.bbm, 0) + ' catatan BBM</dd></div><div><dt>Data terbaru</dt><dd>' + (st.terakhir_data ? tgl(st.terakhir_data) : '–') + '</dd></div></div>' +
-      (log.length ? '<details class="mt-s"><summary class="kecil tebal">Riwayat sinkron (' + log.length + ')</summary><div class="kecil mt-s">' + log.map(function (l) { return '<div>' + tglJam(l.waktu) + ' · ' + esc(l.cara) + ' · baru ' + esc(l.jumlah_baru || 0) + ', ubah ' + esc(l.jumlah_ubah || 0) + ', tetap ' + esc(l.jumlah_lewati || 0) + (l.galat ? ' <span style="color:var(--brick)">' + esc(String(l.galat).slice(0, 160)) + '</span>' : '') + '</div>'; }).join('') + '</div></details>' : '') +
+      (log.length ? '<details class="mt-s"><summary class="kecil tebal">Riwayat sinkron (' + log.length + ')</summary><div class="kecil mt-s">' + log.map(function (l) { return '<div>' + tglJam(l.waktu) + ' · ' + esc(l.cara) + ' · baru ' + esc(l.jumlah_baru || 0) + ', ubah ' + esc(l.jumlah_ubah || 0) + ', hapus ' + esc(l.jumlah_hapus || 0) + ', tetap ' + esc(l.jumlah_lewati || 0) + (l.galat ? ' <span style="color:var(--brick)">' + esc(String(l.galat).slice(0, 160)) + '</span>' : '') + '</div>'; }).join('') + '</div></details>' : '') +
       (!st.sumber_terisi ? '<p class="redup kecil mt-s">Isi OPS_SUMBER_ID di Pengaturan (kelompok Operasional) dengan ID spreadsheet aplikasi operasional. Data juga bisa diimpor sebagai CSV (OPS_PERJALANAN / OPS_BBM) di menu Data & Migrasi.</p>' : '') +
       '</div></section>';
   }
@@ -797,13 +797,25 @@ Router.daftar('operasional', {
       Ops.pasang(ctx.el, d, q);
       ctx.aksi.saring = function (el) { var p = Object.assign({}, q); p[el.name] = el.value; ctx.pergi(p); };
       ctx.aksi.segarkan = function (el) { sibuk(el, Promise.all([Q('ops.ringkas', Ops.param(q), { paksa: true }), Q('ops.status', {}, { paksa: true })])).then(function () { ctx.muatUlang(); }).catch(Toast.galat.bind(Toast)); };
-      ctx.aksi.sinkron = function (el) {
-        sibuk(el, T('ops.sinkron', {})).then(function (h) {
-          if (h.galat && h.galat.length) Toast.awas('Sinkron selesai dengan catatan: ' + h.galat.slice(0, 2).join(' · '));
-          else Toast.ok('Sinkron selesai: ' + (h.baru || 0) + ' baris baru, ' + (h.ubah || 0) + ' diperbarui, ' + (h.lewati || 0) + ' tetap.');
-          Data.hapusSemua(); ctx.muatUlang();
-        }).catch(Toast.galat.bind(Toast));
+      var jalankanSinkron = function (el, hapus, diam) {
+        return (el ? sibuk(el, T('ops.sinkron', { hapus: !!hapus })) : T('ops.sinkron', { hapus: !!hapus }, { diam: true })).then(function (h) {
+          var ringkas = (h.baru || 0) + ' baru, ' + (h.ubah || 0) + ' diperbarui, ' + (h.hapus || 0) + ' dihapus mengikuti sumber';
+          if (h.hapus_ditahan && !diam) {
+            return Laci.konfirmasi({ judul: 'Hapus data yang sudah tidak ada di sumber?', pesan: '<b>' + h.hapus_ditahan + '</b> baris trip/BBM di FLEETIQ tidak ada lagi di aplikasi sumber (PTP 2027). Jumlahnya besar, jadi penghapusan ditahan. Periksa dulu nama tab di Pengaturan (OPS_SHEET_PERJALANAN / OPS_SHEET_BBM). Bila memang data itu sudah dihapus di sumber, lanjutkan.', ya: 'Hapus juga', bahaya: true })
+              .then(function (ok) { if (ok) return jalankanSinkron(el, true); Data.hapusSemua(); ctx.muatUlang(); });
+          }
+          if (!diam) { if (h.galat && h.galat.length) Toast.awas('Sinkron selesai (' + ringkas + ') dengan catatan: ' + h.galat.slice(0, 2).join(' · ')); else Toast.ok('Sinkron selesai: ' + ringkas + '.'); }
+          if (diam && !(h.baru || h.ubah || h.hapus)) return;
+          Data.hapusSemua(); if (!ctx.basi()) ctx.muatUlang();
+        });
       };
+      ctx.aksi.sinkron = function (el) { jalankanSinkron(el, false).catch(Toast.galat.bind(Toast)); };
+      // ikuti PTP 2027: sinkron diam-diam saat menu dibuka bila sinkron terakhir sudah lama
+      var menit = Number(((Sesi.boot && Sesi.boot.konfig) || {}).OPS_SINKRON_BUKA_MENIT || 15);
+      if (st.boleh.sinkron && st.sumber_terisi && st.aktif && menit > 0 && !Ops._sinkronJalan && (!st.terakhir_sinkron || Date.now() - new Date(String(st.terakhir_sinkron).replace(' ', 'T') + '+09:00').getTime() > menit * 60000)) {
+        Ops._sinkronJalan = true;
+        jalankanSinkron(null, false, true).catch(function () { }).then(function () { Ops._sinkronJalan = false; });
+      }
       ctx.aksi.ekspor = function (el) { Ekspor.menu(el, function () { return { judul: 'Operasional & BBM', lanskap: true, nama: 'Operasional_' + d.dari + '_' + d.sampai, meta: [['Periode', tgl(d.dari) + ' – ' + tgl(d.sampai)], ['Trip', T0(d).trip], ['BBM (L)', T0(d).konsumsi]],
         bagian: [{ judul: 'Per kapal', tabel: { kepala: ['Kapal', 'Hari data', 'Trip', 'Jarak NM', 'Jam ME', 'Penumpang', 'Kendaraan', 'BBM (L)', 'L/jam', 'L/NM', 'ROB akhir', 'Anomali'], baris: d.kapal.map(function (s) { return [s.nama_kapal, s.hari_data, s.trip, s.jarak_nm, s.jam_me, s.penumpang, s.kendaraan, s.konsumsi, s.l_per_jam == null ? '' : s.l_per_jam, s.l_per_nm == null ? '' : s.l_per_nm, s.rob_akhir == null ? '' : s.rob_akhir, s.anomali]; }) } },
           { judul: 'Anomali konsumsi', tabel: { kepala: ['Tanggal', 'Kapal', 'L/jam', 'Rata-rata', 'Deviasi %'], baris: d.anomali.map(function (a) { return [a.tanggal, a.nama_kapal, a.l_per_jam, a.rata, a.deviasi]; }) } }] }; }, { modul: 'OPERASIONAL' }); };

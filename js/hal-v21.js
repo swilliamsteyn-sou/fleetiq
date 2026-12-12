@@ -355,7 +355,8 @@ Hal.pengaturan._dokkru = function (ctx, kepala) {
     ctx.el.innerHTML = kepala +
       '<div class="kotak kotak-info mb">' + ikon('book-user') + '<div><b>Selalu wajib untuk semua kru:</b> ' + d.tetap.map(function (k) { var x = d.katalog.filter(function (y) { return y.kode === k; })[0]; return '<span class="lencana">' + esc(x ? x.nama : k) + '</span>'; }).join(' ') +
         '<br>Sertifikat lain diatur per jabatan di bawah: centang = <b>wajib</b> (dihitung di kepatuhan kru dan pengingat kedaluwarsa), kosong = <b>tidak wajib</b> (tetap bisa dicatat). ORU dan GMDSS adalah sertifikat terpisah.' +
-        (d.diubah ? '' : ' <span class="redup">Saat ini memakai aturan bawaan katalog (kolom "wajib_untuk").</span>') + '</div></div>' +
+        (d.diubah ? ' <span class="redup">Saat ini memakai pengaturan tersimpan. Tekan "Kembali ke bawaan" untuk memakai aturan bawaan v2.3 (STCW).</span>' : ' <span class="redup">Saat ini memakai aturan bawaan v2.3 (STCW).</span>') +
+        '<br><span class="kecil">Aturan bawaan: BST, PSCRB, AFF & MCU semua kru (PSCRB & AFF untuk rating = aturan perusahaan; STCW II/1, III/1 hanya mewajibkan untuk perwira); MFA, COC & COE perwira; RFPNW/RFPEW rating jaga, dianggap terpenuhi oleh Able Seafarer Deck/Engine (STCW II/5, III/5); ASE hanya bila diminta Safe Manning. COP yang diperbarui tiap 5 tahun hanya BST, PSCRB, AFF; MCU maks. 2 tahun; COC/GMDSS di-endorse ulang tiap 5 tahun.</span></div></div>' +
       '<section class="kartu"><div class="kartu-isi"><div class="tabel-wadah"><table class="tb tb-padat matriks"><thead><tr><th>Sertifikat</th>' + d.jabatan.map(function (j) { return '<th class="tengah" title="' + esc(j.nama) + '">' + esc(j.kode) + '</th>'; }).join('') + '</tr></thead><tbody>' +
       Object.keys(grup).sort().map(function (g) {
         return '<tr class="grup-baris"><td colspan="' + (d.jabatan.length + 1) + '">' + esc(g) + '</td></tr>' + grup[g].map(function (k) {
@@ -372,7 +373,7 @@ Hal.pengaturan._dokkru = function (ctx, kepala) {
       st.kotor = true; ctx.tahan = true; var kt = $('[data-kotor]', ctx.el); if (kt) kt.textContent = 'Ada perubahan belum disimpan.';
     });
     ctx.aksi.simpanWj = function (btn) { sibuk(btn, T('kru.wajibSimpan', { wajib: st.wj })).then(function () { st.wj = null; st.kotor = false; ctx.tahan = false; Data.hapusSemua(); segarkanHalaman(); Toast.ok('Dokumen wajib per jabatan tersimpan.'); }).catch(Toast.galat.bind(Toast)); };
-    ctx.aksi.bawaan = function (btn) { Laci.konfirmasi({ judul: 'Kembali ke aturan bawaan?', pesan: 'Pengaturan per jabatan dihapus; dokumen wajib kembali mengikuti katalog.', ya: 'Kembalikan' }).then(function (ok) { if (ok) sibuk(btn, T('kru.wajibSimpan', { bawaan: true })).then(function () { st.wj = null; ctx.tahan = false; Data.hapusSemua(); segarkanHalaman(); Toast.ok('Kembali ke aturan bawaan.'); }).catch(Toast.galat.bind(Toast)); }); };
+    ctx.aksi.bawaan = function (btn) { Laci.konfirmasi({ judul: 'Kembali ke aturan bawaan?', pesan: 'Pengaturan per jabatan dihapus; dokumen wajib kembali mengikuti aturan bawaan v2.3 (STCW).', ya: 'Kembalikan' }).then(function (ok) { if (ok) sibuk(btn, T('kru.wajibSimpan', { bawaan: true })).then(function () { st.wj = null; ctx.tahan = false; Data.hapusSemua(); segarkanHalaman(); Toast.ok('Kembali ke aturan bawaan.'); }).catch(Toast.galat.bind(Toast)); }); };
   });
 };
 

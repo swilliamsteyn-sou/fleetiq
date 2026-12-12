@@ -2,7 +2,7 @@
  * Aturan: halaman tidak pernah memanggil fetch langsung, hanya Q() (baca) dan T() (tulis). */
 'use strict';
 var CFG = window.CONFIG || {};
-var VERSI = '2.1.0';
+var VERSI = '2.3.0';
 var ZONA = 'Asia/Jayapura';
 
 /* ======================= Utilitas ======================= */
@@ -453,8 +453,9 @@ var Form = {
       case 'cek': inp = '<label class="cek"><input type="checkbox" id="' + id + '" name="' + f.k + '"' + (v === true || v === 'YA' || v === 1 ? ' checked' : '') + atr + '> ' + esc(f.teks || f.l) + '</label>'; lbl = f.teks ? lbl : ''; break;
       case 'saklar': inp = '<div class="baris"><label class="saklar"><input type="checkbox" id="' + id + '" name="' + f.k + '"' + (v === true || v === 'YA' || v === 'on' ? ' checked' : '') + atr + '><i></i></label><span>' + esc(f.teks || '') + '</span></div>'; break;
       case 'berkas':
-        inp = '<input type="hidden" name="' + f.k + '" value="' + esc(v) + '"><label class="unggah">' + ikon(f.foto ? 'camera' : 'upload') + '<span>' + esc(f.p || (f.foto ? 'Ambil / pilih foto' : 'Pilih berkas (PDF/JPG/PNG, maks 5 MB)')) + '</span>' +
-          '<input type="file" data-berkas="' + f.k + '" data-modul="' + esc(f.modul || '') + '" data-kapal="' + esc(f.kapal || '') + '" accept="' + (f.foto ? 'image/*' : 'application/pdf,image/*') + '"' + (f.foto ? ' capture="environment"' : '') + (f.banyak ? ' multiple' : '') + '></label>' +
+        var bv = Berkas.bolehVideo(f.modul);
+        inp = '<input type="hidden" name="' + f.k + '" value="' + esc(v) + '"><label class="unggah">' + ikon(f.foto ? 'camera' : 'upload') + '<span>' + esc(f.p || (f.foto ? (bv ? 'Ambil / pilih foto atau video' : 'Ambil / pilih foto') : (bv ? 'Pilih berkas (PDF/JPG/PNG maks 5 MB, video maks ' + Berkas.maksVideoMB() + ' MB)' : 'Pilih berkas (PDF/JPG/PNG, maks 5 MB)'))) + '</span>' +
+          '<input type="file" data-berkas="' + f.k + '" data-modul="' + esc(f.modul || '') + '" data-kapal="' + esc(f.kapal || '') + '" accept="' + (f.foto ? 'image/*' : 'application/pdf,image/*') + (bv ? ',video/*' : '') + '"' + (f.foto && !bv ? ' capture="environment"' : '') + (f.banyak ? ' multiple' : '') + '></label>' +
           '<div class="berkas-daftar" data-daftar="' + f.k + '">' + (v ? String(v).split(',').filter(Boolean).map(function (b) { return Berkas.chip(b); }).join('') : '') + '</div>'; break;
       default:
         var tipe = { angka: 'number', tanggal: 'date', sandi: 'password', email: 'email', hp: 'tel' }[f.t] || 'text';
@@ -506,18 +507,61 @@ var Berkas = {
       });
     });
   },
-  unggah: function (file, modul, kapalId) {
+  /** v2.3.0: video hanya untuk berkas bukti (inspeksi, temuan, tindak lanjut, perbaikan, docking). */
+  MODUL_VIDEO: { INSPEKSI: 1, TEMUAN: 1, TINDAK_LANJUT: 1, PERBAIKAN: 1, PERAWATAN: 1, DOCKING: 1, SEA_TRIAL: 1 },
+  bolehVideo: function (modul) { return !!this.MODUL_VIDEO[modul]; },
+  maksVideoMB: function () { return Number(((Sesi.boot && Sesi.boot.konfig) || {}).VIDEO_MAKS_MB || 100); },
+  apakahVideo: function (x) { return /^video\//.test(x && (x.type || x.mime || x) || ''); },
+  /** Unggah video bertahap (potongan 4 MB) agar tidak terbentur batas ukuran permintaan Apps Script. onProgres(persen). */
+  unggahVideo: function (file, modul, kapalId, onProgres) {
+    var maks = this.maksVideoMB() * 1048576, mime = file.type || 'video/mp4';
+    if (!this.bolehVideo(modul)) return Promise.reject(new ApiError('VALIDATION', 'Video hanya untuk berkas bukti (inspeksi, temuan, tindak lanjut, perbaikan, docking).'));
+    if (file.size > maks) return Promise.reject(new ApiError('VALIDATION', 'Ukuran video maksimal ' + this.maksVideoMB() + ' MB. Rekam lebih singkat atau pakai resolusi 720p.'));
+    if (navigator.onLine === false) return Promise.reject(new ApiError('VALIDATION', 'Unggah video memerlukan koneksi internet.'));
+    var baca = function (blob) { return new Promise(function (ok, gagal) { var r = new FileReader(); r.onload = function () { ok(String(r.result).split(',')[1] || ''); }; r.onerror = gagal; r.readAsDataURL(blob); }); };
+    return T('berkas.videoMulai', { modul: modul, kapal_id: kapalId || '', nama: file.name, mime: mime, ukuran: file.size }, { sesudah: [] }).then(function (s) {
+      var uk = s.potong || 4194304;
+      var kirim = function (mulai, coba) {
+        return baca(file.slice(mulai, Math.min(file.size, mulai + uk))).then(function (data) {
+          return T('berkas.videoPotong', { upload_id: s.upload_id, mulai: mulai, data: data }, { sesudah: [] });
+        }).then(function (r) {
+          if (onProgres) onProgres(Math.min(100, Math.round((r.selesai ? file.size : r.diterima) / file.size * 100)));
+          return r.selesai ? r : kirim(r.diterima, 0);
+        }, function (er) { if ((coba || 0) < 2 && er.code !== 'VALIDATION' && er.code !== 'FORBIDDEN') return kirim(mulai, (coba || 0) + 1); throw er; });
+      };
+      return kirim(0, 0);
+    });
+  },
+  unggah: function (file, modul, kapalId, onProgres) {
     var self = this;
-    if (!/^(image\/(jpeg|png|webp)|application\/pdf)$/.test(file.type)) return Promise.reject(new ApiError('VALIDATION', 'Hanya JPG, PNG, WEBP, atau PDF.'));
+    if (this.apakahVideo(file)) return this.unggahVideo(file, modul, kapalId, onProgres);
+    if (!/^(image\/(jpeg|png|webp)|application\/pdf)$/.test(file.type)) return Promise.reject(new ApiError('VALIDATION', this.bolehVideo(modul) ? 'Hanya JPG, PNG, WEBP, PDF, atau video.' : 'Hanya JPG, PNG, WEBP, atau PDF.'));
     return this.kompres(file).then(function (data) {
       if (data.length * 0.75 > self.maks) throw new ApiError('VALIDATION', 'Ukuran berkas maksimal 5 MB.');
       return T('berkas.unggah', { modul: modul, kapal_id: kapalId || '', data: data, nama: file.name });
     });
   },
-  chip: function (id, nama) { return '<span class="bk" data-bk="' + esc(id) + '">' + ikon('file-text', 'ik-s') + '<a href="#" data-lihat-berkas="' + esc(id) + '" class="potong">' + esc(nama || id) + '</a><button type="button" class="tbl tbl-hantu tbl-kecil tbl-ikon" data-hapus-berkas="' + esc(id) + '" aria-label="Hapus">' + ikon('x', 'ik-s') + '</button></span>'; },
+  chip: function (id, nama, mime) { return '<span class="bk" data-bk="' + esc(id) + '">' + ikon(this.apakahVideo(mime) ? 'video' : 'file-text', 'ik-s') + '<a href="#" data-lihat-berkas="' + esc(id) + '" class="potong">' + esc(nama || id) + '</a><button type="button" class="tbl tbl-hantu tbl-kecil tbl-ikon" data-hapus-berkas="' + esc(id) + '" aria-label="Hapus">' + ikon('x', 'ik-s') + '</button></span>'; },
+  /** Video & berkas besar: ambil per potongan lalu putar di jendela sendiri. */
+  lihatBertahap: function (b, id, w) {
+    var bagian = [], tulis = function (t) { try { if (w && w.document && w.document.body) w.document.body.innerHTML = '<p style="font-family:sans-serif;padding:20px">' + t + '</p>'; } catch (x) { } };
+    var ambil = function (mulai) {
+      tulis('Memuat ' + esc(b.nama_file) + '… ' + Math.round(mulai / Math.max(1, b.ukuran) * 100) + '%');
+      return Q('berkas.ambilPotong', { berkas_id: id, mulai: mulai }, { paksa: true, ttl: 0 }).then(function (r) {
+        var bin = atob(r.data), arr = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+        bagian.push(arr); return r.selesai || !arr.length ? null : ambil(mulai + arr.length);
+      });
+    };
+    return ambil(0).then(function () {
+      var blob = new Blob(bagian, { type: b.mime }), url = URL.createObjectURL(blob);
+      if (w && Berkas.apakahVideo(b.mime)) { w.document.open(); w.document.write('<!DOCTYPE html><title>' + esc(b.nama_file) + '</title><body style="margin:0;background:#111;display:grid;place-items:center;min-height:100vh"><video src="' + url + '" controls autoplay playsinline style="max-width:100%;max-height:100vh"></video>'); w.document.close(); }
+      else if (w) w.location = url; else unduhBlob(blob, b.nama_file);
+    });
+  },
   lihat: function (id) {
     var w = window.open('', '_blank'); if (w) w.document.write('<p style="font-family:sans-serif;padding:20px">Memuat berkas…</p>');
     Q('berkas.ambil', { berkas_id: id }).then(function (b) {
+      if (b.bertahap) return Berkas.lihatBertahap(b, id, w);
       var bin = atob(b.data.split(',')[1]), arr = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
       var url = URL.createObjectURL(new Blob([arr], { type: b.mime }));
       if (w) w.location = url; else unduhBlob(new Blob([arr], { type: b.mime }), b.nama_file);
@@ -530,11 +574,11 @@ var Berkas = {
       var k = inp.getAttribute('data-berkas'), fld = inp.closest('.fld'), hid = fld.querySelector('input[name="' + k + '"]'), daftar = fld.querySelector('[data-daftar]'), lbl = inp.closest('.unggah');
       var files = Array.prototype.slice.call(inp.files); lbl.classList.add('sibuk');
       var span = lbl.querySelector('span'), teks = span.textContent; span.textContent = 'Mengunggah…';
-      Promise.all(files.map(function (f) { return Berkas.unggah(f, inp.getAttribute('data-modul'), inp.getAttribute('data-kapal')).then(function (r) { return { id: r.berkas_id, nama: r.nama_file }; }); }))
+      Promise.all(files.map(function (f) { return Berkas.unggah(f, inp.getAttribute('data-modul'), inp.getAttribute('data-kapal'), function (pr) { span.textContent = 'Mengunggah video… ' + pr + '%'; }).then(function (r) { return { id: r.berkas_id, nama: r.nama_file, mime: r.mime }; }); }))
         .then(function (hs) {
           var ada = hid.value ? hid.value.split(',') : [];
           if (!inp.multiple) { ada = []; daftar.innerHTML = ''; }
-          hs.forEach(function (h) { ada.push(h.id); daftar.insertAdjacentHTML('beforeend', Berkas.chip(h.id, h.nama)); });
+          hs.forEach(function (h) { ada.push(h.id); daftar.insertAdjacentHTML('beforeend', Berkas.chip(h.id, h.nama, h.mime)); });
           hid.value = ada.join(','); fld.classList.remove('salah');
         }).catch(function (er) { Toast.galat(er); })
         .then(function () { lbl.classList.remove('sibuk'); span.textContent = teks; inp.value = ''; });

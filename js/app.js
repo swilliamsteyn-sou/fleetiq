@@ -42,8 +42,11 @@ var Shell = {
       this.terpasang = true;
       delegasi(document.body, function () { return Router.ctx && Router.ctx.el.isConnected ? Object.assign({}, Shell.aksi, Router.ctx.aksi) : Shell.aksi; });
       Berkas.pasang(document.body);
-      window.addEventListener('hashchange', function () { $$('.menu-tarik').forEach(function (m) { m.remove(); }); if (Laci.tumpuk.length) { Router.tertunda = false; Laci.tutupSemua(); } Router.tampilkan(); });
+      window.addEventListener('hashchange', function () { $$('.menu-tarik').forEach(function (m) { m.remove(); }); if (Laci.tumpuk.length) { Router.tertunda = false; Laci.tutupSemua(); } Router.tampilkan(); Notif.tandaiDilihat(location.hash); });
       Cari.pasang(); this.niatPrefetch();
+      // v2.3: header halaman diringkas saat digulir (histeresis agar tidak berkedip saat tinggi header berubah)
+      var gulirHal = function () { var y = window.scrollY || 0, b = document.body, on = b.classList.contains('gulir-hal'); if (!on && y > 96) b.classList.add('gulir-hal'); else if (on && y < 8) b.classList.remove('gulir-hal'); };
+      window.addEventListener('scroll', gulirHal, { passive: true }); gulirHal();
       window.addEventListener('online', function () { API.putus = false; Shell.statusJaringan(); window.Inspeksi_sinkron && window.Inspeksi_sinkron(); });
       window.addEventListener('offline', function () { Shell.statusJaringan(); });
     } else Cari.pasang();
@@ -174,7 +177,29 @@ var Notif = {
   jadwal: function () { var self = this; clearTimeout(this.t); this.t = setTimeout(function () { self.cek(); self.jadwal(); }, Date.now() - this.aktifTerakhir > 120000 ? 180000 : 60000); },
   cek: function () {
     if (document.hidden || !Sesi.boot || !Sesi.punyaMenu('notifikasi')) return;
-    Q('notif.list', { per: 8, halaman: 1 }, { ttl: 50000 }).then(function (d) { if (d) Shell.perbaruiLonceng(d.belum); }).catch(function () { });
+    Q('notif.list', { per: 8, halaman: 1 }, { ttl: 50000 }).then(function (d) { if (d) { Notif.ingat(d.rows); Shell.perbaruiLonceng(d.belum); Notif.tandaiDilihat(); } }).catch(function () { });
+  },
+  /* v2.3.0: tanda notifikasi hilang otomatis untuk item yang sudah dilihat. */
+  dikenal: {},
+  ingat: function (rows) { var self = this; (rows || []).forEach(function (n) { if (n.notif_id) self.dikenal[n.notif_id] = n; }); },
+  /** Tandai dibaca semua notifikasi belum-dibaca yang merujuk ke halaman/item yang sedang dibuka (hash sama). */
+  tandaiDilihat: function (hash) {
+    if (!Sesi.boot || !Sesi.punyaMenu('notifikasi')) return;
+    hash = hash || location.hash; var self = this, ids = [];
+    Object.keys(this.dikenal).forEach(function (id) { var n = self.dikenal[id]; if (n.belum && Notif.href(n) === hash) ids.push(id); });
+    if (ids.length) this.baca(ids);
+  },
+  baca: function (ids) {
+    var self = this; ids = [].concat(ids).filter(function (id) { return self.dikenal[id] ? self.dikenal[id].belum : true; });
+    if (!ids.length) return Promise.resolve();
+    ids.forEach(function (id) { if (self.dikenal[id]) self.dikenal[id].belum = false; });
+    var t = $('#titikNotif'), n = t && !t.classList.contains('sembunyi') ? parseInt(t.textContent, 10) || 0 : 0;
+    Shell.perbaruiLonceng(Math.max(0, n - ids.length));                       // optimistis
+    return T('notif.baca', { ids: ids }, { diam: true, sesudah: [] }).then(function (r) {
+      Shell.perbaruiLonceng(r.belum); if (Sesi.boot) Sesi.boot.notif_belum = r.belum;
+      Object.keys(Data.c).forEach(function (k) { if (k.indexOf('notif.list') === 0) delete Data.c[k]; });
+      $$('[data-notif-id]').forEach(function (a) { if (ids.indexOf(a.getAttribute('data-notif-id')) >= 0) { a.classList.remove('belum'); a.style.background = ''; } });
+    }).catch(function () { });
   },
   panel: function (el) {
     $$('.menu-tarik').forEach(function (m) { m.remove(); });
@@ -184,13 +209,13 @@ var Notif = {
     var r = el.getBoundingClientRect(); m.style.top = (window.scrollY + r.bottom + 6) + 'px'; m.style.left = Math.max(8, Math.min(r.right - m.offsetWidth, window.innerWidth - m.offsetWidth - 8)) + 'px';
     setTimeout(function () { document.addEventListener('click', function tutup(e) { if (!m.contains(e.target)) { m.remove(); document.removeEventListener('click', tutup); } }); }, 0);
     Q('notif.list', { per: 8, halaman: 1 }, { ttl: 50000 }).then(function (d) {
-      Shell.perbaruiLonceng(d.belum);
+      Shell.perbaruiLonceng(d.belum); Notif.ingat(d.rows);
       m.innerHTML = '<div class="baris-antara" style="padding:8px 10px"><b>Notifikasi</b>' + (d.belum ? '<button class="tbl tbl-kecil tbl-hantu" data-baca>Tandai dibaca</button>' : '') + '</div>' +
-        (d.rows.length ? d.rows.map(function (n) { return '<a href="' + Notif.href(n) + '" style="align-items:flex-start' + (n.belum ? ';background:#fbf1e6' : '') + '">' + ikon(n.tingkat === 'KRITIS' || n.tingkat === 'BAHAYA' ? 'circle-alert' : 'bell') + '<span><b style="display:block;font-weight:700">' + esc(n.judul) + '</b><small class="redup">' + esc(n.nama_kapal || '') + ' · ' + tglJam(n.dibuat_pada) + '</small></span></a>'; }).join('')
+        (d.rows.length ? d.rows.map(function (n) { return '<a href="' + Notif.href(n) + '" data-notif-id="' + esc(n.notif_id) + '" style="align-items:flex-start' + (n.belum ? ';background:#fbf1e6' : '') + '">' + ikon(n.tingkat === 'KRITIS' || n.tingkat === 'BAHAYA' ? 'circle-alert' : 'bell') + '<span><b style="display:block;font-weight:700">' + esc(n.judul) + '</b><small class="redup">' + esc(n.nama_kapal || '') + ' · ' + tglJam(n.dibuat_pada) + '</small></span></a>'; }).join('')
           : '<div class="kosong" style="padding:20px">Belum ada notifikasi.</div>') +
         '<hr><a href="#/notifikasi">' + ikon('arrow-right') + 'Lihat semua notifikasi</a>';
       var b = m.querySelector('[data-baca]'); if (b) b.onclick = function () { Notif.tandaiBaca(); m.remove(); };
-      m.addEventListener('click', function (e) { if (e.target.closest('a')) m.remove(); });
+      m.addEventListener('click', function (e) { var a = e.target.closest('a'); if (!a) return; var id = a.getAttribute('data-notif-id'); if (id) Notif.baca([id]); m.remove(); });
     }).catch(function (e) { m.innerHTML = '<div class="kotak kotak-galat">' + esc(e.message) + '</div>'; });
   },
   href: function (n) {
@@ -202,7 +227,7 @@ var Notif = {
     if (n.kapal_id) return '#/kapal/' + encodeURIComponent(n.kapal_id);
     return '#/notifikasi';
   },
-  tandaiBaca: function () { return T('notif.tandaiBaca', {}).then(function () { Shell.perbaruiLonceng(0); Object.keys(Data.c).forEach(function (k) { if (k.indexOf('notif.list') === 0) delete Data.c[k]; }); if (Router.ctx && Router.ctx.id === 'notifikasi') Router.ctx.muatUlang(); }).catch(Toast.galat.bind(Toast)); }
+  tandaiBaca: function () { return T('notif.tandaiBaca', {}).then(function () { Shell.perbaruiLonceng(0); Object.keys(Notif.dikenal).forEach(function (id) { Notif.dikenal[id].belum = false; }); Object.keys(Data.c).forEach(function (k) { if (k.indexOf('notif.list') === 0) delete Data.c[k]; }); if (Router.ctx && Router.ctx.id === 'notifikasi') Router.ctx.muatUlang(); }).catch(Toast.galat.bind(Toast)); }
 };
 
 /* ======================= Layar masuk & sandi ======================= */

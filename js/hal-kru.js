@@ -140,7 +140,7 @@ var Kru = {
       var stK = { k: 'status', l: 'Status', f: function (x) { return x.status === 'DIGANTI' ? '<span class="pil p-pudar">Riwayat</span>' : pil('dokumen', x.status); } };
       var sisaK = function (kunci) { return { k: kunci, l: 'Berlaku s.d.', f: function (x) { return '<span class="nowrap">' + tgl(x[kunci]) + '</span>' + (x.sisa != null && x.status !== 'DIGANTI' ? '<span class="sub">' + sisaTeks(x.sisa) + '</span>' : ''); } }; };
       if (tab === 'ringkas') {
-        el.innerHTML = r.kode_jabatan ? '<p class="redup kecil" style="margin-top:0">Dokumen wajib untuk jabatan <b>' + esc(r.jabatan) + '</b> (aturan dapat diubah di Pengaturan › MATRIKS_WAJIB_KRU).</p><div class="dl">' + k.dokumen_wajib.map(function (x) {
+        el.innerHTML = r.kode_jabatan ? '<p class="redup kecil" style="margin-top:0">Dokumen wajib untuk jabatan <b>' + esc(r.jabatan) + '</b> (aturan dapat diubah di Pengaturan › Dokumen Kru Wajib).</p><div class="dl">' + k.dokumen_wajib.map(function (x) {
           return '<div style="cursor:pointer" data-aksi="dokWajib" data-kode="' + esc(x.kode) + '"><dt>' + esc(x.nama) + '</dt><dd class="baris-antara">' + pil('dokumen', x.status) + '<span class="kecil redup">' + (x.tgl ? tglPendek(x.tgl) + ' ' + String(x.tgl).slice(0, 4) : '') + '</span></dd></div>';
         }).join('') + '</div>' : Kosong.html('user', 'Belum ditempatkan', 'Dokumen wajib dihitung setelah kru sijil on di kapal dengan jabatan tertentu.');
       } else if (tab === 'sertifikat') {

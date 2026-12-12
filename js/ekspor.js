@@ -246,7 +246,7 @@ var Ekspor = {
       aksi: { salin: function () { salin($('[data-teks]', rec.el).value).then(function () { Toast.ok('Teks disalin.'); }); } } });
   },
 
-  /** Tombol menu ekspor. dokFn() → Promise<dok>|dok. info: { modul, ref, laporan } untuk audit. */
+  /** Tombol menu ekspor. dokFn() → Promise<dok>|dok. info: { modul, ref, laporan } untuk audit; info.tambahan: [{ t, ikon, fn }] butir menu khusus di atas format baku. */
   menu: function (el, dokFn, info) {
     info = info || {};
     var jalan = function (format) {
@@ -257,12 +257,12 @@ var Ekspor = {
         API.panggil('audit.ekspor', { modul: info.modul || '', format: format.toUpperCase(), ref: info.ref || '', laporan: dok.judul, baris: baris }, { diam: true }).catch(function () { });
       }).catch(function (e) { Toast.galat(e); });
     };
-    menuTarik(el, [
+    menuTarik(el, (info.tambahan || []).concat([
       { t: 'PDF / Cetak', ikon: 'printer', fn: function () { jalan('pdf'); } },
       { t: 'Excel (.xlsx)', ikon: 'file-spreadsheet', fn: function () { jalan('xlsx'); } },
       { t: 'Word (.docx)', ikon: 'file-text', fn: function () { jalan('docx'); } },
       { t: 'CSV', ikon: 'file-down', fn: function () { jalan('csv'); } },
       { t: 'Teks WhatsApp', ikon: 'message-circle', fn: function () { jalan('wa'); } }
-    ]);
+    ]));
   }
 };

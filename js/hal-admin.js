@@ -677,6 +677,7 @@ Router.daftar('notifikasi', {
     return Q('notif.list', {}).then(function (d) {
       if (ctx.basi()) return;
       var q = ctx.q;
+      Notif.ingat(d.rows);
       ctx.el.innerHTML = '<div class="kepala-hal"><div><h1>Notifikasi</h1><p>Pengingat masa berlaku dokumen (H-30, H-14, H-7, lalu harian), temuan, dan perubahan status kelaiklautan.</p></div><div class="baris bungkus">' +
         (d.belum ? '<button class="tbl" data-aksi="baca">' + ikon('check') + 'Tandai semua dibaca</button>' : '') + (Sesi.boleh('PENGATURAN', 'lihat') ? '<a class="tbl" href="#/pengaturan/notifikasi">' + ikon('settings') + 'Atur notifikasi</a>' : '') + '</div></div>' +
         '<div class="kartu filter-bar mb">' + pilihFilter('jenis', 'Jenis', Object.keys(d.jenis || {}).map(function (k) { return [k, d.jenis[k]]; }), q.jenis) + (Sesi.boot.kapal.length > 1 ? pilihFilter('kapal_id', 'Kapal', opsiKapal(), q.kapal_id) : '') +
@@ -686,7 +687,7 @@ Router.daftar('notifikasi', {
         var rows = saring();
         $('[data-daftar]', ctx.el).innerHTML = rows.length ? '<div class="notif-daftar">' + rows.slice(0, 300).map(function (n) {
           var bahaya = n.tingkat === 'KRITIS' || n.tingkat === 'BAHAYA';
-          return '<a class="notif-baris' + (n.belum ? ' belum' : '') + '" href="' + Notif.href(n) + '">' + ikon(bahaya ? 'circle-alert' : n.jenis === 'TEMUAN' ? 'triangle-alert' : n.jenis === 'DOKUMEN_KRU' ? 'users' : n.jenis === 'SERTIFIKAT_KAPAL' ? 'badge-check' : 'bell', bahaya ? 'merah' : '') +
+          return '<a class="notif-baris' + (n.belum ? ' belum' : '') + '" href="' + Notif.href(n) + '" data-notif-id="' + esc(n.notif_id) + '">' + ikon(bahaya ? 'circle-alert' : n.jenis === 'TEMUAN' ? 'triangle-alert' : n.jenis === 'DOKUMEN_KRU' ? 'users' : n.jenis === 'SERTIFIKAT_KAPAL' ? 'badge-check' : 'bell', bahaya ? 'merah' : '') +
             '<span class="isi-flex"><b>' + esc(n.judul) + '</b><small>' + esc(n.pesan || '') + '</small></span><span class="redup kecil nowrap">' + esc(n.nama_kapal ? namaKapalPendek(n.nama_kapal) + ' · ' : '') + tglJam(n.dibuat_pada) + '</span></a>';
         }).join('') + '</div>' + (d.total > d.rows.length ? '<p class="redup kecil">Menampilkan ' + d.rows.length + ' dari ' + d.total + ' notifikasi tahun ini.</p>' : '') : Kosong.html('bell', 'Tidak ada notifikasi', q.belum ? 'Semua notifikasi sudah dibaca.' : 'Notifikasi akan muncul di sini.');
       };
@@ -694,6 +695,7 @@ Router.daftar('notifikasi', {
       ctx.aksi.belum = function (el) { gantiQ(ctx, Object.assign({}, q, { belum: el.checked ? '1' : '' })); q = ctx.q; gambar(); };
       ctx.aksi.baca = function (btn) { sibuk(btn, Notif.tandaiBaca() || Promise.resolve()); };
       gambar();
+      $('[data-daftar]', ctx.el).addEventListener('click', function (e) { var a = e.target.closest('[data-notif-id]'); if (a) { Notif.baca([a.getAttribute('data-notif-id')]); var n = d.rows.filter(function (x) { return x.notif_id === a.getAttribute('data-notif-id'); })[0]; if (n) n.belum = false; } });
     });
   }
 });

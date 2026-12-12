@@ -1,31 +1,31 @@
-kode_jenis,nama_baku,nama_di_file_monitoring,kategori,perilaku_masa_berlaku,masa_berlaku_indikatif_bulan,regulasi,wajib_untuk,catatan
-CC-COC,Certificate of Competency (Ijazah: ANT/ATT/Rating),COC,COC,PERMANEN,,IMO-STCW;ID-PM-70-2013,Semua sesuai jabatan,Masa berlaku dikendalikan COE/endorsement.
-CC-COE,Certificate of Endorsement (pengukuhan COC),ENDORSMENT COC / COE,COC,BERKALA,60,IMO-STCW,Perwira,Revalidasi 5 tahun (STCW I/11).
-CC-SBK,Buku Pelaut (Seaman Book),SEAMAN BOOK,IDENTITAS,BERKALA,,ID-PP-7-2000,Semua,Masa berlaku sesuai tanggal di buku.
-CC-BST,Basic Safety Training,BST,COP,BERKALA,60,IMO-STCW,Semua,Revalidasi 5 tahun.
-CC-SCRB,Survival Craft & Rescue Boat (PSCRB),SCRB,COP,BERKALA,60,IMO-STCW,Sesuai sijil sekoci,Revalidasi 5 tahun.
-CC-AFF,Advanced Fire Fighting,AFF,COP,BERKALA,60,IMO-STCW,Perwira,Revalidasi 5 tahun.
-CC-MFA,Medical First Aid,MFA,COP,PERMANEN,,IMO-STCW,Perwira operasional,
-CC-MC,Medical Care on Board,MC,COP,PERMANEN,,IMO-STCW,Nakhoda / Mualim I,
-CC-SAT,Security Awareness Training,SAT,COP,PERMANEN,,IMO-STCW;IMO-ISPS,Semua,
-CC-SDSD,Seafarers with Designated Security Duties,SDSD / DSD,COP,PERMANEN,,IMO-STCW;IMO-ISPS,Awak bertugas keamanan,
-CC-SSO,Ship Security Officer,SSO,COP,PERMANEN,,IMO-ISPS,SSO (biasanya Mualim I),
-CC-CMT,Crowd Management Training,(VOTE B.2.c.19; belum ada kolom di monitoring),COP_KAPAL_PENUMPANG,BERKALA,60,IMO-STCW,Awak kapal penumpang sesuai tugas,STCW V/2. Usulan kolom baru di monitoring kru.
-CC-CRM,Crew Resource Management,CRM,COP,PERMANEN,,IMO-STCW;IMO-ISM,Perwira,Dikonfirmasi pengguna: CRM = Crew Resource Management.
-CC-CMHB,Crisis Management & Human Behaviour,CMHB,COP_KAPAL_PENUMPANG,BERKALA,60,IMO-STCW,"Nakhoda, perwira, awak bertanggung jawab atas penumpang",STCW V/2.
-CC-PSCH,"Passenger Safety, Cargo Safety & Hull Integrity",(VOTE B.2.c.21),COP_KAPAL_PENUMPANG,BERKALA,60,IMO-STCW,Perwira kapal ro-ro penumpang,STCW V/2.
-CC-BRM,Bridge Resource Management,BRM,COP,PERMANEN,,IMO-STCW,Perwira dek,
-CC-ERM,Engine-room Resource Management,ERM,COP,PERMANEN,,IMO-STCW,Perwira mesin,
-CC-ECDIS,ECDIS (generic),ECDIS,COP,PERMANEN,,IMO-STCW,Perwira dek (bila kapal ber-ECDIS),
-CC-ECDT,ECDIS (type specific),(VOTE B.2.c.9),COP,PERMANEN,,IMO-STCW;IMO-ISM,Perwira dek (bila kapal ber-ECDIS),
-CC-RADAR,Radar Simulator / Radar Observer,RADAR,COP,PERMANEN,,IMO-STCW,Perwira dek,
-CC-ARPA,ARPA Simulator,ARPA,COP,PERMANEN,,IMO-STCW,Perwira dek,
-CC-GMDSS,GMDSS Radio Operator (GOC/ROC),COC GMDSS,COC_RADIO,PERMANEN,,IMO-STCW;IMO-SOLAS-IV,Nakhoda & Mualim I (per monitoring),Sertifikat operator radio GMDSS (GOC/ROC). ORU dicatat terpisah.
-CC-ORU,Operator Radio Umum (ORU),ORU,COC_RADIO,BERKALA,60,IMO-STCW;IMO-SOLAS-IV,Sesuai pengaturan wajib,Dipisah dari GMDSS sejak v2.1.
-CC-GMDE,Endorsement GMDSS,Endorsement GMDSS,COC_RADIO,BERKALA,60,IMO-STCW,Pemegang GMDSS,Revalidasi 5 tahun.
-CC-IMDG,IMDG Code,IMDG Code,COP,PERMANEN,,IMO-SOLAS-II-2,Bila mengangkut barang berbahaya,
-CC-RFPN,Rating Forming Part of a Navigational Watch,RFP. N,COP_RATING,PERMANEN,,IMO-STCW,Rating dek jaga,
-CC-RFPE,Rating Forming Part of an Engine-room Watch,RFP. E,COP_RATING,PERMANEN,,IMO-STCW,Rating mesin jaga,Catatan: VOTE B.2.c.13 salah tulis (Engine) - seharusnya Navigational Watch.
-CC-ABD,Able Seafarer Deck,RAS. D / ABLE Deck,COP_RATING,PERMANEN,,IMO-STCW,Juru mudi,
-CC-ABE,Able Seafarer Engine,RAS. E / ABLE Engine,COP_RATING,PERMANEN,,IMO-STCW,Juru minyak,
-CC-MCU,Sertifikat Kesehatan Pelaut (Medical Certificate),SERTIFIKAT MCU,KESEHATAN,BERKALA,24,IMO-STCW;ILO-MLC,Semua,STCW I/9 & MLC: maks 2 tahun.
+kode_jenis,nama_baku,nama_di_file_monitoring,kategori,perilaku_masa_berlaku,masa_berlaku_indikatif_bulan,regulasi,wajib_untuk,catatan,aktif
+CC-COC,Certificate of Competency (Ijazah: ANT/ATT/Rating),COC,COC,PERMANEN,,IMO-STCW;ID-PM-70-2013,Semua sesuai jabatan,Masa berlaku dikendalikan COE/endorsement.,YA
+CC-COE,Certificate of Endorsement (pengukuhan COC),ENDORSMENT COC / COE,COC,BERKALA,60,IMO-STCW,Perwira,Revalidasi 5 tahun (STCW I/11).,YA
+CC-SBK,Buku Pelaut (Seaman Book),SEAMAN BOOK,IDENTITAS,BERKALA,,ID-PP-7-2000,Semua,Dicatat di menu Buku Pelaut (bukan sertifikat). Tidak dipakai sejak v2.3.0.,TIDAK
+CC-BST,Basic Safety Training,BST,COP,BERKALA,60,IMO-STCW,Semua,STCW VI/1 & A-VI/1 par. 3: bukti kompetensi PST dan FPFF tiap 5 tahun. Wajib untuk semua awak.,YA
+CC-SCRB,Survival Craft & Rescue Boat (PSCRB),SCRB,COP,BERKALA,60,IMO-STCW,Semua (aturan perusahaan),STCW VI/2 & A-VI/2 par. 5: tiap 5 tahun. STCW mewajibkan untuk perwira (II/1 & III/1 par. 2.5); perusahaan mewajibkan untuk semua kru.,YA
+CC-AFF,Advanced Fire Fighting,AFF,COP,BERKALA,60,IMO-STCW,Semua (aturan perusahaan),STCW VI/3 & A-VI/3 par. 5: tiap 5 tahun. STCW mewajibkan untuk perwira (II/1 & III/1 par. 2.5); perusahaan mewajibkan untuk semua kru.,YA
+CC-MFA,Medical First Aid,MFA,COP,PERMANEN,,IMO-STCW,Perwira operasional,STCW VI/4. Syarat perwira jaga (STCW II/1 & III/1 par. 2.5). Tanpa masa berlaku.,YA
+CC-MC,Medical Care on Board,MC,COP,PERMANEN,,IMO-STCW,Nakhoda / Mualim I,,YA
+CC-SAT,Security Awareness Training,SAT,COP,PERMANEN,,IMO-STCW;IMO-ISPS,Semua,,YA
+CC-SDSD,Seafarers with Designated Security Duties,SDSD / DSD,COP,PERMANEN,,IMO-STCW;IMO-ISPS,Awak bertugas keamanan,,YA
+CC-SSO,Ship Security Officer,SSO,COP,PERMANEN,,IMO-ISPS,SSO (biasanya Mualim I),,YA
+CC-CMT,Crowd Management Training,(VOTE B.2.c.19; belum ada kolom di monitoring),COP_KAPAL_PENUMPANG,PERMANEN,,IMO-STCW,Awak kapal penumpang sesuai tugas,STCW V/2 par. 7 & 4. Penyegaran 5 tahun wajib di pelayaran internasional; pelayaran dalam negeri ditetapkan Administrasi. Usulan kolom baru di monitoring kru.,YA
+CC-CRM,Crew Resource Management,CRM,COP,PERMANEN,,IMO-STCW;IMO-ISM,Perwira,Dikonfirmasi pengguna: CRM = Crew Resource Management.,YA
+CC-CMHB,Crisis Management & Human Behaviour,CMHB,COP_KAPAL_PENUMPANG,PERMANEN,,IMO-STCW,"Nakhoda, perwira, awak bertanggung jawab atas penumpang","STCW V/2 par. 8 & 4: NKH, Mualim I, KKM, Masinis II + yang ditunjuk di sijil darurat. Penyegaran 5 tahun di pelayaran internasional.",YA
+CC-PSCH,"Passenger Safety, Cargo Safety & Hull Integrity",(VOTE B.2.c.21),COP_KAPAL_PENUMPANG,PERMANEN,,IMO-STCW,Perwira kapal ro-ro penumpang,"STCW V/2 par. 9 & 4: NKH, Mualim I, KKM, Masinis II + yang bertanggung jawab naik-turun penumpang/muatan/bukaan lambung kapal ro-ro.",YA
+CC-BRM,Bridge Resource Management,BRM,COP,PERMANEN,,IMO-STCW,Perwira dek,,YA
+CC-ERM,Engine-room Resource Management,ERM,COP,PERMANEN,,IMO-STCW,Perwira mesin,,YA
+CC-ECDIS,ECDIS (generic),ECDIS,COP,PERMANEN,,IMO-STCW,Perwira dek (bila kapal ber-ECDIS),,YA
+CC-ECDT,ECDIS (type specific),(VOTE B.2.c.9),COP,PERMANEN,,IMO-STCW;IMO-ISM,Perwira dek (bila kapal ber-ECDIS),,YA
+CC-RADAR,Radar Simulator / Radar Observer,RADAR,COP,PERMANEN,,IMO-STCW,Perwira dek,,YA
+CC-ARPA,ARPA Simulator,ARPA,COP,PERMANEN,,IMO-STCW,Perwira dek,,YA
+CC-GMDSS,GMDSS Radio Operator (GOC/ROC),COC GMDSS,COC_RADIO,PERMANEN,,IMO-STCW;IMO-SOLAS-IV,Nakhoda & Mualim I (per monitoring),Sertifikat operator radio GMDSS (GOC/ROC). ORU dicatat terpisah.,YA
+CC-ORU,Operator Radio Umum (ORU),ORU,COC_RADIO,PERMANEN,,IMO-STCW;IMO-SOLAS-IV,Sesuai pengaturan wajib,Sertifikat operator radio berlaku tetap; revalidasi 5 tahun dicatat lewat Endorsement GMDSS (CC-GMDE).,YA
+CC-GMDE,Endorsement GMDSS,Endorsement GMDSS,COC_RADIO,BERKALA,60,IMO-STCW,Pemegang GMDSS,Revalidasi 5 tahun.,YA
+CC-IMDG,IMDG Code,IMDG Code,COP,PERMANEN,,IMO-SOLAS-II-2,Bila mengangkut barang berbahaya,,YA
+CC-RFPN,Rating Forming Part of a Navigational Watch,RFP. N,COP_RATING,PERMANEN,,IMO-STCW,Rating dek jaga,,YA
+CC-RFPE,Rating Forming Part of an Engine-room Watch,RFP. E,COP_RATING,PERMANEN,,IMO-STCW,Rating mesin jaga,STCW III/4. Rating mesin jaga. Catatan: VOTE B.2.c.13 salah tulis (Engine) - seharusnya Navigational Watch.,YA
+CC-ABD,Able Seafarer Deck,RAS. D / ABLE Deck,COP_RATING,PERMANEN,,IMO-STCW,Juru mudi,"STCW II/5: mensyaratkan RFPNW, sehingga pemegang ABD dianggap memenuhi kewajiban RFPNW.",YA
+CC-ABE,Able Seafarer Engine,RAS. E / ABLE Engine,COP_RATING,PERMANEN,,IMO-STCW,Juru minyak,"STCW III/5: mensyaratkan RFPEW, sehingga pemegang ABE dianggap memenuhi kewajiban RFPEW. Wajib hanya bila diminta Safe Manning.",YA
+CC-MCU,Sertifikat Kesehatan Pelaut (Medical Certificate),SERTIFIKAT MCU,KESEHATAN,BERKALA,24,IMO-STCW;ILO-MLC,Semua,STCW I/9 & MLC: maks 2 tahun.,YA
