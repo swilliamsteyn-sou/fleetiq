@@ -23,36 +23,46 @@ var FormulirResmi = {
   menu: function (x, id, sebelum) {
     if (this.VOTE_DEFECT && x && x.jenis_inspeksi === 'VOTE' && window.DefectReport) return DefectReport.menu(x, id, sebelum);
     var j = this.untuk(x), self = this; if (!j) return [];
-    var jalan = function (fmt) { return function () { (sebelum ? sebelum() : Promise.resolve()).then(function () { return self.ekspor(id, fmt); }).catch(Toast.galat.bind(Toast)); }; };
-    return [{ t: j.judul + ' (PDF)', ikon: 'printer', fn: jalan('pdf') }, { t: j.judul + ' (.' + j.dok + ')', ikon: j.dok === 'xlsx' ? 'table' : 'file-text', fn: jalan('dok') }];
+    var siap = function () { return sebelum ? sebelum() : Promise.resolve(); };
+    var jalan = function (fmt) { return function () { return siap().then(function () { return self.ekspor(id, fmt); }); }; };
+    var lihat = function () { return siap().then(function () { return self.buat(id, 'pdf'); }).then(function (h) { return { pdf: h.blob }; }); };     // v2.6: pratinjau = PDF formulir resmi
+    var jt = x.jenis_inspeksi === 'SPM' ? 'SPM' : x.jenis_inspeksi === 'KDK' ? 'KDK' : '';
+    return [{ k: 'r-pdf', t: j.judul + ' (PDF)', ikon: 'printer', fn: jalan('pdf'), render: lihat, jenisTtd: jt },
+      { k: 'r-dok', t: j.judul + ' (.' + j.dok + ')', ikon: j.dok === 'xlsx' ? 'table' : 'file-text', fn: jalan('dok'), render: lihat, jenisTtd: jt, ket: 'Pratinjau menampilkan formulir versi PDF. Berkas Word berisi isian dan tanda tangan yang sama.' }];
   },
   _templatDok: {},
   _ambilDok: function (j) {
     if (this._templatDok[j.pdf]) return Promise.resolve(this._templatDok[j.pdf]);
-    var self = this, v = typeof VERSI !== 'undefined' ? VERSI : '2.5.0', ext = j.dok;
+    var self = this, v = typeof VERSI !== 'undefined' ? VERSI : '2.6.0', ext = j.dok;
     var nama = j.pdf === 'checklist-spm-nr301' ? 'checklist-spm-nr301' : j.pdf;
     return Promise.all([fetch('./templat/' + nama + '.' + ext + '?v=' + v, { cache: 'no-cache' }), fetch('./templat/' + nama + '.json?v=' + v, { cache: 'no-cache' })]).then(function (r) {
       if (!r[0].ok || !r[1].ok) throw new Error('Template formulir tidak ditemukan (' + nama + '.' + ext + ').');
       return Promise.all([r[0].arrayBuffer(), r[1].json()]);
     }).then(function (h) { return (self._templatDok[j.pdf] = h); });
   },
-  ekspor: function (id, fmt) {
+  /** Susun berkas formulir resmi → { blob, nama, d, j }. Penanda tangan pengganti dipakai bila jendela pratinjau aktif. */
+  buat: function (id, fmt) {
     var self = this;
-    if (typeof DecompressionStream === 'undefined' && fmt !== 'pdf') { Toast.awas('Peramban ini belum mendukung ekspor formulir. Gunakan Chrome, Edge, Firefox atau Safari versi terbaru.'); return Promise.resolve(); }
-    Toast.info('Menyiapkan formulir…');
-    return Q('inspeksi.laporan', { id: id }, { paksa: true }).then(function (r) {
-      var d = r.data, x = d.inspeksi, j = self.untuk(x); if (!j) throw new Error('Inspeksi ini tidak memakai formulir resmi.');
+    return (window.Pratinjau ? Pratinjau.laporan(id) : Q('inspeksi.laporan', { id: id }, { paksa: true })).then(function (r) {
+      var d = typeof Pengesahan !== 'undefined' ? Pengesahan.olah(r.data) : r.data, x = d.inspeksi, j = self.untuk(x); if (!j) throw new Error('Inspeksi ini tidak memakai formulir resmi.');
       var K = j.kelas(), kapal = String(d.kapal.nama_kapal || '').replace(/^KMP\.?\s*/i, '').replace(/[^\w\- ]+/g, '').replace(/\s+/g, '_');
       var nama = j.berkas + '_' + kapal + '_' + x.tgl_mulai + '.' + (fmt === 'pdf' ? 'pdf' : j.dok);
       var jadi;
       if (fmt === 'pdf') jadi = FormPdf.ambil(j.pdf).then(function (aset) { return K.buatPdf(d, aset); });
       else if (x.jenis_inspeksi === 'SPM') jadi = K.ambilTemplat().then(function (t) { return K.buat(d, t); });
       else jadi = self._ambilDok(j).then(function (h) { var a = { peta: h[1] }; a[j.dok] = h[0]; return K.buat(d, a); });
-      return jadi.then(function (blob) {
-        unduhBlob(blob, nama);
-        API.panggil('audit.ekspor', { modul: 'INSPEKSI', format: fmt === 'pdf' ? 'PDF' : j.dok.toUpperCase(), ref: id, laporan: j.judul, baris: (d.items || []).length }, { diam: true }).catch(function () { });
-        Toast.ok(j.judul + ' (' + (fmt === 'pdf' ? 'PDF' : '.' + j.dok) + ') diunduh.');
-      });
+      return jadi.then(function (blob) { return { blob: blob, nama: nama, d: d, j: j }; });
+    });
+  },
+  ekspor: function (id, fmt) {
+    var self = this;
+    if (typeof DecompressionStream === 'undefined' && fmt !== 'pdf') { Toast.awas('Peramban ini belum mendukung ekspor formulir. Gunakan Chrome, Edge, Firefox atau Safari versi terbaru.'); return Promise.resolve(); }
+    Toast.info('Menyiapkan formulir…');
+    return self.buat(id, fmt).then(function (h) {
+      var d = h.d, j = h.j;
+      unduhBlob(h.blob, h.nama);
+      API.panggil('audit.ekspor', { modul: 'INSPEKSI', format: fmt === 'pdf' ? 'PDF' : j.dok.toUpperCase(), ref: id, laporan: j.judul, baris: (d.items || []).length }, { diam: true }).catch(function () { });
+      Toast.ok(j.judul + ' (' + (fmt === 'pdf' ? 'PDF' : '.' + j.dok) + ') diunduh.');
     });
   }
 };

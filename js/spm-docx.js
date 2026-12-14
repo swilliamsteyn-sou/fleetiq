@@ -8,7 +8,7 @@
 'use strict';
 
 var SpmDocx = {
-  TEMPLAT: './templat/checklist-spm-nr301.docx?v=' + (typeof VERSI !== 'undefined' ? VERSI : '2.5.0'),
+  TEMPLAT: './templat/checklist-spm-nr301.docx?v=' + (typeof VERSI !== 'undefined' ? VERSI : '2.6.0'),
   VERSI_TEMPLAT: ['2027.1'],                              // versi template SPM yang punya pemetaan ke formulir
   cocok: function (x) { return x && x.jenis_inspeksi === 'SPM' && this.VERSI_TEMPLAT.indexOf(String(x.versi_template)) >= 0; },
 
@@ -198,6 +198,8 @@ var SpmDocx = {
   },
   isi: function (xml, d, qr) {
     var self = this;
+    var gN = typeof Pengesahan !== 'undefined' ? Pengesahan.jab(d, 'NAKHODA', null) : null;   // v2.6: jabatan Nakhoda pengganti (bawaan "KMP. <kapal>")
+    if (gN != null) xml = xml.replace('>KMP. {{nama_kapal_pendek}}</w:t>', '>' + self._teks(gN) + '</w:t>');
     var adaKotak = {}, adaIsian = {};
     xml.replace(/descr="fiq:cb:([^"#]+)#(\d+)"/g, function (m, k, n) { adaKotak[k + '#' + n] = 1; return m; });
     xml.replace(/\{\{v:([^}]+)\}\}/g, function (m, k) { adaIsian[k] = 1; return m; });
@@ -291,7 +293,7 @@ var SpmDocx = {
     paragraf(u.kesimpulan || '–', 8.5); y += 10;
     // tabel tanda tangan 3 kolom
     if (y + 110 > yMax) { kv = halBaru(); y = ar[1] + 14; }
-    var kol = [['Pemeriksa,', u.pemeriksa, u.pemeriksa_jabatan], ['Nakhoda,', u.nakhoda, 'KMP. ' + (u.nama_kapal_pendek || '')], ['Mengetahui,', u.mengetahui, u.mengetahui_tanggal]];
+    var kol = [['Pemeriksa,', u.pemeriksa, u.pemeriksa_jabatan], ['Nakhoda,', u.nakhoda, typeof Pengesahan !== 'undefined' ? Pengesahan.jab(d, 'NAKHODA', 'KMP. ' + (u.nama_kapal_pendek || '')) : 'KMP. ' + (u.nama_kapal_pendek || '')], ['Mengetahui,', u.mengetahui, u.mengetahui_tanggal]];
     var lk = Math.min(150, lebar / 3), xm = x0 + (lebar - lk * 3) / 2;
     kol.forEach(function (c, i) {
       var cx = xm + lk * i + lk / 2;

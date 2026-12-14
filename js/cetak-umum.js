@@ -23,15 +23,15 @@ var Formulir = {
   BULAN: ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'],
   tglPanjang: function (s) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s || ''); return m ? Number(m[3]) + ' ' + Formulir.BULAN[Number(m[2]) - 1] + ' ' + m[1] : (s || ''); },
   /** Nama penanda tangan menurut peran. */
-  namaTtd: function (t, d) {
-    var x = d.inspeksi || {};
+  namaTtd: function (t, d, i) {
+    var x = d.inspeksi || {}, J = function (p, def) { return typeof Pengesahan !== 'undefined' ? Pengesahan.jab(d, p, def) : def; };   // v2.6: jabatan pengganti dari jendela pratinjau
     switch (t.peran) {
-      case 'PEMERIKSA': return { nama: x.pelaksana_nama, jabatan: t.jabatan || d.pelaksana_jabatan || 'Pemeriksa', tgl: x.tgl_selesai || x.tgl_mulai };
-      case 'NAKHODA': return { nama: d.diketahui_nama || x.nakhoda, jabatan: t.jabatan || 'Nakhoda', tgl: (x.diketahui_pada || '').slice(0, 10) };
-      case 'PENYETUJU': return { nama: d.disetujui_nama, jabatan: t.jabatan || 'Marine Superintendent', tgl: (x.disetujui_pada || '').slice(0, 10) };
-      case 'KKM': return { nama: x.kkm, jabatan: t.jabatan || 'KKM' };
-      case 'MUALIM_1': return { nama: x.mualim_1, jabatan: t.jabatan || 'Mualim I' };
-      default: return { nama: t.nama, jabatan: t.jabatan };
+      case 'PEMERIKSA': return { nama: x.pelaksana_nama, jabatan: J('PEMERIKSA', t.jabatan || d.pelaksana_jabatan || 'Pemeriksa'), tgl: x.tgl_selesai || x.tgl_mulai };
+      case 'NAKHODA': return { nama: d.diketahui_nama || x.nakhoda, jabatan: J('NAKHODA', t.jabatan || 'Nakhoda'), tgl: (x.diketahui_pada || '').slice(0, 10) };
+      case 'PENYETUJU': return { nama: d.disetujui_nama, jabatan: J('PENYETUJU', t.jabatan || 'Marine Superintendent'), tgl: (x.disetujui_pada || '').slice(0, 10) };
+      case 'KKM': return { nama: x.kkm, jabatan: J('KKM', t.jabatan || 'KKM') };
+      case 'MUALIM_1': return { nama: x.mualim_1, jabatan: J('MUALIM_1', t.jabatan || 'Mualim I') };
+      default: var k = 'LAIN' + (i == null ? '' : i); return { nama: typeof Pengesahan !== 'undefined' ? Pengesahan.nama(d, k, t.nama) : t.nama, jabatan: J(k, t.jabatan) };
     }
   }
 };
@@ -39,24 +39,36 @@ var Formulir = {
 var CetakUmum = {
   /** Entri menu ekspor untuk halaman inspeksi. */
   menu: function (x, id, sebelum) {
-    var jalan = function (fmt) { return function () { (sebelum ? sebelum() : Promise.resolve()).then(function () { return CetakUmum.ekspor(id, fmt); }).catch(Toast.galat.bind(Toast)); }; };
-    return [{ t: 'Formulir laporan (PDF)', ikon: 'printer', fn: jalan('pdf') }, { t: 'Formulir laporan (.docx)', ikon: 'file-text', fn: jalan('docx') }];
+    var jalan = function (fmt) { return function () { return (sebelum ? sebelum() : Promise.resolve()).then(function () { return CetakUmum.ekspor(id, fmt); }); }; };
+    var lihat = function () { return (sebelum ? sebelum() : Promise.resolve()).then(function () { return CetakUmum.siapkan(id); }).then(function (m) { return { html: CetakUmum.html(m), lanskap: m.op.orientasi === 'LANSKAP' }; }); };
+    var tl = (x && x.jenis_inspeksi === 'KDK') ? 'KDK2' : 'UMUM';
+    return [{ k: 'u-pdf', t: 'Formulir laporan (PDF)', ikon: 'printer', fn: jalan('pdf'), render: lihat, jenisTtd: tl, tombol: 'Cetak / simpan PDF' },
+      { k: 'u-docx', t: 'Formulir laporan (.docx)', ikon: 'file-text', fn: jalan('docx'), render: lihat, jenisTtd: tl, ket: 'Pratinjau menampilkan tata letak cetak. Berkas Word berisi isi dan tanda tangan yang sama.' }];
+  },
+  /** Model cetak satu inspeksi (dengan penanda tangan pengganti bila jendela pratinjau aktif). */
+  siapkan: function (id) {
+    return (window.Pratinjau ? Pratinjau.laporan(id) : Q('inspeksi.laporan', { id: id }, { paksa: true })).then(function (r) {
+      var d = r.data; d.items = (d.items || []).filter(function (i) { return !i.tb; }); d.formulir = d.formulir || { judul: 'LAPORAN ' + String(LABEL.jenis_inspeksi[d.inspeksi.jenis_inspeksi] || 'INSPEKSI').toUpperCase(), opsi: {} };
+      if (typeof Pengesahan !== 'undefined') d = Pengesahan.olah(d);
+      return CetakUmum.ambilGambar(d).then(function (gb) { return CetakUmum.model(d, gb); });
+    });
   },
   ekspor: function (id, fmt) {
     Toast.info('Menyiapkan formulir laporan…');
-    return Q('inspeksi.laporan', { id: id }, { paksa: true }).then(function (r) {
-      var d = r.data; d.items = (d.items || []).filter(function (i) { return !i.tb; }); d.formulir = d.formulir || { judul: 'LAPORAN ' + String(LABEL.jenis_inspeksi[d.inspeksi.jenis_inspeksi] || 'INSPEKSI').toUpperCase(), opsi: {} };
-      return CetakUmum.ambilGambar(d).then(function (gb) {
-        var model = CetakUmum.model(d, gb);
-        T('audit.ekspor', { modul: 'INSPEKSI', format: fmt === 'pdf' ? 'PDF' : 'DOCX', ref: id, laporan: 'Formulir ' + (d.formulir.nomor_dokumen || d.inspeksi.jenis_inspeksi) }, { sesudah: [], diam: true }).catch(function () { });
-        return fmt === 'pdf' ? CetakUmum.pdf(model) : CetakUmum.docx(model);
-      });
+    return CetakUmum.siapkan(id).then(function (model) {
+      var d = model.d;
+      T('audit.ekspor', { modul: 'INSPEKSI', format: fmt === 'pdf' ? 'PDF' : 'DOCX', ref: id, laporan: 'Formulir ' + (d.formulir.nomor_dokumen || d.inspeksi.jenis_inspeksi) }, { sesudah: [], diam: true }).catch(function () { });
+      return fmt === 'pdf' ? CetakUmum.pdf(model) : CetakUmum.docx(model);
     });
   },
   /** Ambil gambar bukti (maks 24 foto, ≤ 5 MB) untuk lampiran. Video & dokumen hanya didaftar. */
   ambilGambar: function (d) {
     if (((d.formulir || {}).opsi || {}).bukti === 'TIDAK') return Promise.resolve({});
     var foto = []; d.items.forEach(function (i) { (i.lampiran || []).forEach(function (b) { if (/^image\/(jpeg|png)/.test(b.mime || '') && foto.length < 24) foto.push(b.id); }); });
+    if (window.Pratinjau && Pratinjau.sesi) return Pratinjau.memo('gb:' + foto.join(','), function () { return CetakUmum._ambilGambar(foto); });
+    return CetakUmum._ambilGambar(foto);
+  },
+  _ambilGambar: function (foto) {
     var hasil = {};
     return foto.reduce(function (p, bid) { return p.then(function () { return Q('berkas.ambil', { berkas_id: bid }, { paksa: true, ttl: 0, diam: true }).then(function (b) { if (b && b.data) hasil[bid] = b.data; }, function () { }); }); }, Promise.resolve()).then(function () { return hasil; });
   },
@@ -79,7 +91,7 @@ var CetakUmum = {
       }) };
     });
     var ttd = (f.penanda_tangan && f.penanda_tangan.length ? f.penanda_tangan : [{ peran: 'PEMERIKSA', label: 'Diperiksa oleh' }, { peran: 'NAKHODA', label: 'Mengetahui' }, { peran: 'PENYETUJU', label: 'Disetujui oleh' }])
-      .map(function (t) { var n = Formulir.namaTtd(t, d); return { label: t.label || PERAN_LABEL_TTD[t.peran] || '', nama: n.nama || '', jabatan: n.jabatan || '', tgl: n.tgl || '' }; });
+      .map(function (t, i) { var n = Formulir.namaTtd(t, d, i); return { peran: t.peran, label: t.label || PERAN_LABEL_TTD[t.peran] || '', nama: n.nama || '', jabatan: n.jabatan || '', tgl: n.tgl || '' }; });
     var verUrl = d.verifikasi ? (/^https?:/.test(d.verifikasi.url) ? d.verifikasi.url : location.href.split('#')[0].replace(/[^/]*$/, '') + d.verifikasi.url.replace(/^\/+/, '')) : '';
     return { f: f, op: op, x: x, k: k, d: d, bagian: bagian, lampiran: lampiran, ttd: ttd, qr: op.qr !== 'TIDAK' && verUrl ? { url: verUrl, kode: d.verifikasi.kode } : null,
       identitas: [['Nama Kapal', k.nama_kapal + (k.lintas ? ' (Lintas ' + k.lintas + ')' : '')], ['Nomor Inspeksi', x.inspeksi_id], ['Jenis Inspeksi', LABEL.jenis_inspeksi[x.jenis_inspeksi] || x.jenis_inspeksi],
@@ -90,7 +102,16 @@ var CetakUmum = {
   },
 
   /* ---------------- PDF (cetak peramban) ---------------- */
+  /** Cetak (dialog PDF peramban). */
   pdf: function (m) {
+    var h = this.html(m);
+    var fr = document.createElement('iframe'); fr.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0'; document.body.appendChild(fr);
+    var doc = fr.contentWindow.document; doc.open(); doc.write(h); doc.close();
+    setTimeout(function () { try { fr.contentWindow.focus(); fr.contentWindow.print(); } catch (e) { var w = window.open(''); if (w) { w.document.write(h); w.document.close(); w.print(); } } setTimeout(function () { fr.remove(); }, 60000); }, 500);
+    return h;
+  },
+  /** HTML cetak formulir (dipakai cetak & pratinjau). */
+  html: function (m) {
     var f = m.f, lanskap = m.op.orientasi === 'LANSKAP', kertas = m.op.kertas === 'F4' ? '215mm 330mm' : m.op.kertas === 'LETTER' ? 'letter' : 'A4';
     var gaya = '@page{size:' + kertas + (lanskap ? ' landscape' : '') + ';margin:10mm 10mm 14mm;@bottom-right{content:"Halaman " counter(page) " dari " counter(pages);font:9px Arial}}' +
       '*{box-sizing:border-box}body{font:10px/1.35 Arial,Helvetica,sans-serif;color:#000;margin:0}' +
@@ -138,16 +159,14 @@ var CetakUmum = {
     if (m.qr) isi += '<div class="qr">' + QR.svg(m.qr.url, 92) + '<div><b>Verifikasi keaslian dokumen</b><br>Pindai kode QR atau buka ' + esc(m.qr.url) + '<br>Kode: ' + esc(m.qr.kode) + '</div></div>';
     var h = '<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><title>' + esc(m.nama) + '</title><style>' + gaya + '</style></head><body>' +
       '<table class="halaman"><thead><tr><td>' + Formulir.kopHtml(f, null, '') + '<div style="height:6px"></div></td></tr></thead><tfoot><tr><td>' + Formulir.kakiHtml(f) + '</td></tr></tfoot><tbody><tr><td>' + isi + '</td></tr></tbody></table></body></html>';
-    var fr = document.createElement('iframe'); fr.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0'; document.body.appendChild(fr);
-    var doc = fr.contentWindow.document; doc.open(); doc.write(h); doc.close();
-    setTimeout(function () { try { fr.contentWindow.focus(); fr.contentWindow.print(); } catch (e) { var w = window.open(''); if (w) { w.document.write(h); w.document.close(); w.print(); } } setTimeout(function () { fr.remove(); }, 60000); }, 500);
     return h;
   },
   /** Blok tanda tangan Checklist Inspeksi Kondisi Kapal TF-101.00.01: Pelaksana (Manager Teknik) & Mengetahui (Nakhoda). */
   ttdKdk: function (m) {
     var cari = function (p) { return m.ttd.filter(function (t, i) { return (m.f.penanda_tangan || [])[i] && m.f.penanda_tangan[i].peran === p; })[0] || {}; };
     var a = cari('PEMERIKSA'), b = cari('NAKHODA');
-    return { tanggal: Formulir.tglPanjang(m.x.tgl_selesai || m.x.tgl_mulai), baris: [['Pelaksana', a.nama || m.x.pelaksana_nama || '', a.jabatan && a.jabatan !== 'Pemeriksa' ? a.jabatan : 'Manager Teknik', ''], ['Mengetahui', b.nama || m.d.diketahui_nama || m.x.nakhoda || '', b.jabatan || 'Nakhoda', '']] };
+    var J = function (p, def) { return typeof Pengesahan !== 'undefined' ? Pengesahan.jab(m.d, p, def) : def; };
+    return { tanggal: Formulir.tglPanjang(m.x.tgl_selesai || m.x.tgl_mulai), baris: [['Pelaksana', a.nama || m.x.pelaksana_nama || '', J('PEMERIKSA', a.jabatan && a.jabatan !== 'Pemeriksa' ? a.jabatan : 'Manager Teknik'), ''], ['Mengetahui', b.nama || m.d.diketahui_nama || m.x.nakhoda || '', J('NAKHODA', b.jabatan || 'Nakhoda'), '']] };
   },
   ttdKdkHtml: function (m) {
     var b = this.ttdKdk(m);

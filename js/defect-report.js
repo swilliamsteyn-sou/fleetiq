@@ -12,8 +12,12 @@ var DefectReport = {
   untuk: function (x) { return !!(x && x.jenis_inspeksi === 'VOTE'); },
   menu: function (x, id, sebelum) {
     if (!this.untuk(x)) return [];
-    var self = this, jalan = function (fmt) { return function () { (sebelum ? sebelum() : Promise.resolve()).then(function () { return self.ekspor(id, fmt); }).catch(Toast.galat.bind(Toast)); }; };
-    return [{ t: 'Defect Report VOTE (PDF)', ikon: 'printer', fn: jalan('pdf') }, { t: 'Defect Report VOTE (.docx)', ikon: 'file-text', fn: jalan('docx') }, { t: 'Defect Report VOTE (.xlsx)', ikon: 'table', fn: jalan('xlsx') }];
+    var self = this, siap = function () { return sebelum ? sebelum() : Promise.resolve(); },
+      jalan = function (fmt) { return function () { return siap().then(function () { return self.ekspor(id, fmt); }); }; },
+      lihat = function (fmt) { return function () { return siap().then(function () { return self.siapkan(id, fmt); }).then(function (m) { return fmt === 'xlsx' ? { html: Ekspor.html(self.dokXlsx(m)), lanskap: true } : { html: CetakUmum.html(m), lanskap: true }; }); }; };
+    return [{ k: 'dr-pdf', t: 'Defect Report VOTE (PDF)', ikon: 'printer', fn: jalan('pdf'), render: lihat('pdf'), jenisTtd: 'DEFECT', tombol: 'Cetak / simpan PDF' },
+      { k: 'dr-docx', t: 'Defect Report VOTE (.docx)', ikon: 'file-text', fn: jalan('docx'), render: lihat('docx'), jenisTtd: 'DEFECT', ket: 'Pratinjau menampilkan tata letak cetak. Berkas Word berisi isi dan tanda tangan yang sama.' },
+      { k: 'dr-xlsx', t: 'Defect Report VOTE (.xlsx)', ikon: 'table', fn: jalan('xlsx'), render: lihat('xlsx'), jenisTtd: '', ket: 'Excel berisi lembar Ringkasan dan Daftar Defect (tanpa blok tanda tangan).' }];
   },
   _tgl: function (s) { return typeof Formulir !== 'undefined' ? Formulir.tglPanjang(s) : String(s || ''); },
   _lbl: function (grup, v) { return (typeof LABEL !== 'undefined' && LABEL[grup] && LABEL[grup][v]) || v || ''; },
@@ -51,7 +55,7 @@ var DefectReport = {
       kop_baris: [['No. Laporan', 'DR/' + (x.inspeksi_id || '')], ['Tanggal', this._tgl(tglLap)], ['Kapal', k.nama_kapal || ''], ['Halaman', null]],
       penanda_tangan: [{ peran: 'PEMERIKSA', label: 'Dibuat oleh', jabatan: 'Pemeriksa' }, { peran: 'NAKHODA', label: 'Mengetahui', jabatan: 'Nakhoda' }, { peran: 'PENYETUJU', label: 'Disetujui oleh', jabatan: 'Marine Superintendent' }] });
     var op = Object.assign({ qr: 'YA', bukti: 'YA', kolom_na: 'YA', kertas: 'A4' }, f0.opsi || {}, { orientasi: 'LANSKAP' });
-    var ttd = f.penanda_tangan.map(function (t) { var a = Formulir.namaTtd(t, d); return { label: t.label, nama: a.nama || '', jabatan: a.jabatan || '', tgl: a.tgl || '' }; });
+    var ttd = f.penanda_tangan.map(function (t, i) { var a = Formulir.namaTtd(t, d, i); return { peran: t.peran, label: t.label, nama: a.nama || '', jabatan: a.jabatan || '', tgl: a.tgl || '' }; });
     var verUrl = d.verifikasi ? (/^https?:/.test(d.verifikasi.url) ? d.verifikasi.url : (typeof location !== 'undefined' ? location.href.split('#')[0].replace(/[^/]*$/, '') : '') + String(d.verifikasi.url).replace(/^\/+/, '')) : '';
     var baris = rows.map(function (r) {
       return [String(r.no), r.butir, r.komp, r.uraian + (r.lamp.length ? ' (Lamp. ' + r.lamp.join(', ') + ')' : ''), self._lbl('klasifikasi', r.klas) || '–', r.tindakan || '–', r.pic || '–', r.target ? self._tgl(r.target) : '–',
@@ -75,19 +79,24 @@ var DefectReport = {
       bagian: [{ judul: 'Ringkasan defect', kv: m.ringkasan }, { judul: 'Daftar Defect', tabel: { kepala: this.KOLOM.map(function (c) { return c[0]; }), baris: m.khusus[0].baris } }] };
   },
 
+  /** Model Defect Report satu inspeksi (penanda tangan pengganti bila jendela pratinjau aktif). */
+  siapkan: function (id, fmt) {
+    var self = this;
+    return (window.Pratinjau ? Pratinjau.laporan(id) : Q('inspeksi.laporan', { id: id }, { paksa: true })).then(function (r) {
+      var d = r.data; d.items = (d.items || []).filter(function (i) { return !i.tb; });
+      if (typeof Pengesahan !== 'undefined') d = Pengesahan.olah(d);
+      var foto = {}; self.defect(d).forEach(function (x) { (x.lampiran || []).forEach(function (b) { if (/^image\/(jpeg|png)/.test(b.mime || '')) foto[b.id] = 1; }); });
+      var dd = Object.assign({}, d, { items: d.items.filter(function (i) { return (i.lampiran || []).some(function (b) { return foto[b.id]; }); }), formulir: Object.assign({}, d.formulir || {}, { opsi: Object.assign({}, (d.formulir || {}).opsi || {}, { bukti: 'YA' }) }) });
+      return (fmt === 'xlsx' ? Promise.resolve({}) : CetakUmum.ambilGambar(dd)).then(function (gb) { return self.model(d, gb); });
+    });
+  },
   ekspor: function (id, fmt) {
     var self = this;
     Toast.info('Menyiapkan Defect Report…');
-    return Q('inspeksi.laporan', { id: id }, { paksa: true }).then(function (r) {
-      var d = r.data; d.items = (d.items || []).filter(function (i) { return !i.tb; });
-      var foto = {}; self.defect(d).forEach(function (x) { (x.lampiran || []).forEach(function (b) { if (/^image\/(jpeg|png)/.test(b.mime || '')) foto[b.id] = 1; }); });
-      var dd = Object.assign({}, d, { items: d.items.filter(function (i) { return (i.lampiran || []).some(function (b) { return foto[b.id]; }); }), formulir: Object.assign({}, d.formulir || {}, { opsi: Object.assign({}, (d.formulir || {}).opsi || {}, { bukti: 'YA' }) }) });
-      return (fmt === 'xlsx' ? Promise.resolve({}) : CetakUmum.ambilGambar(dd)).then(function (gb) {
-        var m = self.model(d, gb);
-        API.panggil('audit.ekspor', { modul: 'INSPEKSI', format: fmt.toUpperCase(), ref: id, laporan: 'Defect Report VOTE', baris: m.defect.length }, { diam: true }).catch(function () { });
-        if (fmt === 'xlsx') { Ekspor.xlsx(self.dokXlsx(m)); return; }
-        return fmt === 'pdf' ? CetakUmum.pdf(m) : CetakUmum.docx(m);
-      });
+    return self.siapkan(id, fmt).then(function (m) {
+      API.panggil('audit.ekspor', { modul: 'INSPEKSI', format: fmt.toUpperCase(), ref: id, laporan: 'Defect Report VOTE', baris: m.defect.length }, { diam: true }).catch(function () { });
+      if (fmt === 'xlsx') { Ekspor.xlsx(self.dokXlsx(m)); return; }
+      return fmt === 'pdf' ? CetakUmum.pdf(m) : CetakUmum.docx(m);
     });
   }
 };

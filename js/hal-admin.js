@@ -730,7 +730,7 @@ Router.daftar('akun', {
   render: function (ctx) {
     var me = Sesi.boot.me, b = Sesi.boot, pref = me.pref || {}, st = ctx.st;
     st.foto = st.foto === undefined ? (me.foto || '') : st.foto;
-    st.warna = st.warna || me.warna || '#6B2222';
+    st.warna = st.warna || me.warna || Tema.BAWAAN;
     var beranda = (window.MENU_DEF || []).filter(function (m) { return b.menu.indexOf(m.id) >= 0; }).map(function (m) { return [m.id, m.l]; });
     var custom = !Tema.PRESET.some(function (p) { return p[0] === String(st.warna).toUpperCase(); });
     ctx.el.innerHTML = '<div class="kepala-hal"><div><h1>Akun saya</h1><p>Profil, foto, warna tampilan, dan cakupan data akun Anda. Warna dan foto ikut tersimpan di akun (berlaku di semua perangkat).</p></div></div>' +
@@ -768,7 +768,7 @@ Router.daftar('akun', {
     ctx.aksi.batal = function () { delete st.foto; delete st.warna; Tema.terapkan(me.warna, me.pref); ctx.muatUlang(); };
     ctx.aksi.simpan = function (btn) {
       var f = $('[data-profil]', ctx.el); if (!Form.cekWajib(f)) return; var x = Form.baca(f), pr = Form.baca($('[data-pref]', ctx.el));
-      var data = { nama: x.nama, jabatan: x.jabatan, email: x.email, telepon: x.telepon, foto: st.foto, warna: st.warna === '#6B2222' ? '' : st.warna, pref: { mode: pref.mode || 'auto', padat: pr.padat === 'YA', beranda: pr.beranda } };
+      var data = { nama: x.nama, jabatan: x.jabatan, email: x.email, telepon: x.telepon, foto: st.foto, warna: st.warna === Tema.BAWAAN ? '' : st.warna, pref: { mode: pref.mode || 'auto', padat: pr.padat === 'YA', beranda: pr.beranda } };
       sibuk(btn, T('auth.profilSimpan', { data: data })).then(function (r) { Akun.terapkan(r.me); delete st.foto; delete st.warna; Toast.ok('Profil tersimpan.'); ctx.muatUlang(); })
         .catch(function (er) { if (!Form.galat(f, er)) Toast.galat(er); });
     };

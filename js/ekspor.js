@@ -114,6 +114,13 @@ var Ekspor = {
 
   /* ---------- PDF lewat dialog cetak ---------- */
   pdf: function (dok) {
+    var h = this.html(dok);
+    var f = document.createElement('iframe'); f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0'; document.body.appendChild(f);
+    var d = f.contentWindow.document; d.open(); d.write(h); d.close();
+    setTimeout(function () { try { f.contentWindow.focus(); f.contentWindow.print(); } catch (e) { var w = window.open(''); if (w) { w.document.write(h); w.document.close(); w.print(); } } setTimeout(function () { f.remove(); }, 60000); }, 350);
+  },
+  /** HTML cetak dokumen tabel (dipakai cetak PDF & pratinjau). */
+  html: function (dok) {
     var gaya = '@page{size:A4 ' + (dok.lanskap ? 'landscape' : 'portrait') + ';margin:12mm}*{box-sizing:border-box}body{font:10.5px/1.45 Nunito,Arial,sans-serif;color:#222;margin:0}' +
       'h1{font:700 19px Georgia,serif;color:#6B2222;margin:0 0 2px}h2{font:700 13px Georgia,serif;color:#3B2A24;margin:16px 0 6px;border-bottom:1.5px solid #A9BE98;padding-bottom:3px}' +
       '.kop{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #6B2222;padding-bottom:8px;margin-bottom:10px;gap:16px}.kop small{color:#7A665B}' +
@@ -130,9 +137,7 @@ var Ekspor = {
             (b.tabel.baris.length ? b.tabel.baris.map(function (r) { return '<tr>' + r.map(function (c) { return '<td>' + esc(teksPolos(c)) + '</td>'; }).join('') + '</tr>'; }).join('') : '<tr><td colspan="' + b.tabel.kepala.length + '">Tidak ada data.</td></tr>') + '</tbody></table>' : '');
       }).join('') +
       '<div class="kaki">Dicetak dari FLEETIQ oleh ' + esc(Sesi.boot ? Sesi.boot.me.nama : '') + ' pada ' + tgl(hariIni(), true) + ' ' + jamWIT() + ' WIT.' + (dok.qr ? ' Keaslian dokumen dapat dicek di ' + esc(dok.qr.url) : '') + '</div></body></html>';
-    var f = document.createElement('iframe'); f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0'; document.body.appendChild(f);
-    var d = f.contentWindow.document; d.open(); d.write(h); d.close();
-    setTimeout(function () { try { f.contentWindow.focus(); f.contentWindow.print(); } catch (e) { var w = window.open(''); if (w) { w.document.write(h); w.document.close(); w.print(); } } setTimeout(function () { f.remove(); }, 60000); }, 350);
+    return h;
   },
 
   /* ---------- Excel ---------- */
@@ -251,23 +256,40 @@ var Ekspor = {
       aksi: { salin: function () { salin($('[data-teks]', rec.el).value).then(function () { Toast.ok('Teks disalin.'); }); } } });
   },
 
-  /** Tombol menu ekspor. dokFn() → Promise<dok>|dok. info: { modul, ref, laporan } untuk audit; info.tambahan: [{ t, ikon, fn }] butir menu khusus di atas format baku. */
+  /** Tombol menu ekspor. dokFn() → Promise<dok>|dok. info: { modul, ref } untuk audit;
+   *  info.tambahan: [{ t, ikon, fn, render?, jenisTtd?, ket? }] butir khusus (formulir resmi) di atas format baku;
+   *  info.ttd: { id, data(), model(jenis), jenisBaku } bila dokumen memuat penanda tangan inspeksi.
+   *  v2.6: setiap format (kecuali teks WhatsApp yang sudah tampil dulu) dibuka di jendela Pratinjau sebelum diunduh. */
   menu: function (el, dokFn, info) {
     info = info || {};
+    var audit = function (format, dok) {
+      var baris = Ekspor.tabelSemua(dok).reduce(function (n, b) { return n + b.tabel.baris.length; }, 0);
+      API.panggil('audit.ekspor', { modul: info.modul || '', format: format.toUpperCase(), ref: info.ref || '', laporan: dok.judul, baris: baris }, { diam: true }).catch(function () { });
+    };
     var jalan = function (format) {
-      Promise.resolve(dokFn()).then(function (dok) {
+      return Promise.resolve(dokFn()).then(function (dok) {
         if (!dok) return;
         ({ pdf: Ekspor.pdf, xlsx: Ekspor.xlsx, docx: Ekspor.docx, csv: Ekspor.csv, wa: Ekspor.wa })[format].call(Ekspor, dok);
-        var baris = Ekspor.tabelSemua(dok).reduce(function (n, b) { return n + b.tabel.baris.length; }, 0);
-        API.panggil('audit.ekspor', { modul: info.modul || '', format: format.toUpperCase(), ref: info.ref || '', laporan: dok.judul, baris: baris }, { diam: true }).catch(function () { });
-      }).catch(function (e) { Toast.galat(e); });
+        audit(format, dok);
+      });
     };
-    menuTarik(el, (info.tambahan || []).concat([
-      { t: 'PDF / Cetak', ikon: 'printer', fn: function () { jalan('pdf'); } },
-      { t: 'Excel (.xlsx)', ikon: 'file-spreadsheet', fn: function () { jalan('xlsx'); } },
-      { t: 'Word (.docx)', ikon: 'file-text', fn: function () { jalan('docx'); } },
-      { t: 'CSV', ikon: 'file-down', fn: function () { jalan('csv'); } },
-      { t: 'Teks WhatsApp', ikon: 'message-circle', fn: function () { jalan('wa'); } }
+    var lihat = function () { return Promise.resolve(dokFn()).then(function (dok) { if (!dok) throw new Error('Tidak ada data untuk dipratinjau.'); return { html: Ekspor.html(dok), lanskap: !!dok.lanskap }; }); };
+    var jb = info.ttd ? info.ttd.jenisBaku || 'DOK' : '';
+    var baku = [
+      { k: 'pdf', t: 'PDF / Cetak', ikon: 'printer', tombol: 'Cetak / simpan PDF', ket: 'Tekan Cetak, lalu pilih "Simpan sebagai PDF" untuk menyimpan berkas.' },
+      { k: 'xlsx', t: 'Excel (.xlsx)', ikon: 'file-spreadsheet', ket: 'Pratinjau menampilkan isi tabel. Excel berisi data yang sama, satu lembar per tabel.' },
+      { k: 'docx', t: 'Word (.docx)', ikon: 'file-text' },
+      { k: 'csv', t: 'CSV', ikon: 'file-down', ket: 'CSV berisi tabel utama tanpa format.' }
+    ].map(function (f) { return Object.assign(f, { jenisTtd: jb, render: lihat, unduh: function () { return jalan(f.k); } }); });
+    var khusus = (info.tambahan || []).map(function (x, i) { return Object.assign({ k: 'x' + i }, x, { unduh: x.fn }); });
+    var semua = khusus.filter(function (x) { return x.render; }).concat(baku);
+    var buka = function (k) {
+      Pratinjau.buka({ judul: info.judul || (info.ttd ? 'Laporan inspeksi' : 'Ekspor'), format: semua, awal: k, ttd: info.ttd && info.ttd.id ? info.ttd : null });
+    };
+    menuTarik(el, khusus.map(function (x) {
+      return { t: x.t, ikon: x.ikon, fn: function () { if (x.render && window.Pratinjau) buka(x.k); else Promise.resolve(x.fn()).catch(function (e) { Toast.galat(e); }); } };
+    }).concat(baku.map(function (f) { return { t: f.t, ikon: f.ikon, fn: function () { if (window.Pratinjau) buka(f.k); else jalan(f.k).catch(function (e) { Toast.galat(e); }); } }; }), [
+      { t: 'Teks WhatsApp', ikon: 'message-circle', fn: function () { jalan('wa').catch(function (e) { Toast.galat(e); }); } }
     ]));
   }
 };

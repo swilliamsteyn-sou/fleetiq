@@ -19,20 +19,21 @@ var Shell = {
     var b = Sesi.boot, me = b.me;
     $('#app').innerHTML =
       '<div class="progres-atas" id="progres"></div>' +
-      '<header class="hdr">' +
-        '<a class="logo" href="#/' + Sesi.halamanAwal() + '" aria-label="FLEETIQ beranda"><b>FLEETIQ</b><small>Fleet Integrated Quality &amp; Intelligence</small></a>' +
-        '<div class="cari" id="cari">' + ikon('search') + '<input type="search" id="cariInput" placeholder="Cari kapal, kru, sertifikat, inspeksi, temuan…" autocomplete="off" aria-label="Pencarian global"><div class="cari-hasil sembunyi" id="cariHasil"></div></div>' +
-        '<div class="hdr-aksi">' +
-          '<button class="tbl tbl-hantu tbl-ikon sembunyi tbl-cari-m" data-aksi="cariMobile" aria-label="Cari">' + ikon('search') + '</button>' +
-          (Sesi.boleh('INSPEKSI', 'tambah') ? '<button class="tbl tbl-utama tbl-lebar" data-aksi="inspeksiBaru">' + ikon('clipboard-check') + 'Inspeksi Baru</button>' : '') +
-          '<button class="tbl tbl-lebar" data-aksi="tambah">' + ikon('plus') + 'Tambah</button>' +
-          (Sesi.punyaMenu('notifikasi') ? '<button class="lonceng" data-aksi="lonceng" aria-label="Notifikasi">' + ikon('bell', 'ik-l') + '<span class="titik sembunyi" id="titikNotif"></span></button>' : '') +
-          '<button class="profil" data-aksi="profil" aria-label="Menu akun">' + avatarHtml(me) + '<span class="teks"><b>' + esc(me.nama) + '</b><small>' + esc(me.peran_nama || me.peran) + '</small></span>' + ikon('chevron-down', 'ik-s') + '</button>' +
-        '</div>' +
-      '</header>' +
-      '<div id="pitaJaringan"></div>' +
       '<div class="tata"><aside class="sisi" id="sisi" aria-label="Menu utama"></aside>' +
-        '<div class="utama"><main id="isi" tabindex="-1"></main>' +
+        '<div class="utama">' +
+        '<header class="hdr">' +
+          '<a class="logo" href="#/' + Sesi.halamanAwal() + '" aria-label="FLEETIQ beranda"><b>FLEETIQ</b><small>Fleet Integrated Quality &amp; Intelligence</small></a>' +
+          '<div class="sapa" id="sapa"></div>' +
+          '<div class="cari" id="cari">' + ikon('search') + '<input type="search" id="cariInput" placeholder="Cari kapal, kru, sertifikat, inspeksi, temuan…" autocomplete="off" aria-label="Pencarian global"><div class="cari-hasil sembunyi" id="cariHasil"></div></div>' +
+          '<div class="hdr-aksi">' +
+            '<button class="tbl tbl-hantu tbl-ikon sembunyi tbl-cari-m" data-aksi="cariMobile" aria-label="Cari">' + ikon('search') + '</button>' +
+          (Sesi.boleh('INSPEKSI', 'tambah') ? '<button class="tbl tbl-utama tbl-lebar" data-aksi="inspeksiBaru">' + ikon('clipboard-check') + 'Inspeksi Baru</button>' : '') +
+            '<button class="tbl tbl-lebar" data-aksi="tambah">' + ikon('plus') + 'Tambah</button>' +
+          (Sesi.punyaMenu('notifikasi') ? '<button class="lonceng" data-aksi="lonceng" aria-label="Notifikasi">' + ikon('bell', 'ik-l') + '<span class="titik sembunyi" id="titikNotif"></span></button>' : '') +
+            '<button class="profil" data-aksi="profil" aria-label="Menu akun">' + avatarHtml(me) + '<span class="teks"><b>' + esc(me.nama) + '</b><small>' + esc(me.peran_nama || me.peran) + '</small></span>' + ikon('chevron-down', 'ik-s') + '</button>' +
+          '</div>' +
+        '</header>' +
+        '<div id="pitaJaringan"></div><main id="isi" tabindex="-1"></main>' +
         '<footer class="kaki"><span id="jamKaki"></span><a href="#" data-aksi="bantuan">' + ikon('circle-help', 'ik-s') + ' Bantuan</a></footer></div></div>' +
       '<nav class="bawah" id="bawah" aria-label="Navigasi bawah"></nav>' +
       '<div class="toasts" id="toasts" aria-live="polite"></div>';
@@ -56,21 +57,31 @@ var Shell = {
     this.statusJaringan();
   },
   gambarMenu: function () {
-    var menu = Sesi.boot.menu, h = '<nav>', g = 0;
+    var menu = Sesi.boot.menu, g = 0,
+      h = '<a class="sisi-merek" href="#/' + Sesi.halamanAwal() + '" aria-label="FLEETIQ beranda"><i>' + ikon('ship-wheel') + '</i><span class="lbl"><b>FLEETIQ</b><small>Fleet Integrated Quality &amp; Intelligence</small></span></a><nav>';
     MENU_DEF.forEach(function (m) {
       if (menu.indexOf(m.id) < 0) return;
       if (m.g !== g) { if (g) h += '<div class="pemisah"></div>'; if (m.g === 2) h += '<div class="grup-label">Teknis & Operasional</div>'; g = m.g; }
       h += '<a class="menu" href="#/' + m.id + '" data-menu="' + m.id + '" title="' + esc(m.l) + '">' + ikon(m.i) + '<span class="lbl">' + esc(m.l) + '</span></a>';
     });
-    h += '</nav><button class="ciutkan" data-aksi="ciutkan">' + ikon('chevrons-left') + '<span class="lbl">Ciutkan</span></button>';
+    h += '</nav>';
+    // v2.6: kartu bantuan di bawah menu
+    h += '<div class="sisi-ajak lbl"><b>Butuh bantuan?</b><small>Tips navigasi cepat, inspeksi tanpa sinyal, dan ekspor laporan.</small><button class="tbl" data-aksi="bantuan">' + ikon('circle-help') + 'Buka bantuan</button></div>';
+    h += '<button class="ciutkan" data-aksi="ciutkan">' + ikon('chevrons-left') + '<span class="lbl">Ciutkan</span></button>';
     $('#sisi').innerHTML = h;
     var bawah = ['dashboard', 'kapal', 'inspeksi', 'temuan'].filter(function (id) { return menu.indexOf(id) >= 0; });
     $('#bawah').innerHTML = bawah.map(function (id) { var m = MENU_PETA[id]; return '<a href="#/' + id + '" data-menu="' + id + '">' + ikon(m.i) + '<span>' + esc(id === 'temuan' ? 'Temuan' : m.l) + '</span></a>'; }).join('') +
       '<button data-aksi="lainnya">' + ikon('ellipsis') + '<span>Lainnya</span></button>';
     if (Router.ctx) this.tandaiMenu(Router.ctx.id);
   },
-  tandaiMenu: function (id) { $$('[data-menu]').forEach(function (a) { a.classList.toggle('aktif', a.getAttribute('data-menu') === id); a.toggleAttribute('aria-current', a.getAttribute('data-menu') === id); }); },
-  jam: function () { var el = $('#jamKaki'); if (el) el.textContent = (((Sesi.boot && Sesi.boot.konfig) || {}).KUTIPAN_FOOTER || 'Laik laut hari ini, selamat sampai tujuan.') + ' • ' + tanggalPanjangWIT() + ' • ' + jamWIT() + ' WIT • FLEETIQ v' + VERSI; },
+  tandaiMenu: function (id) {
+    $$('[data-menu]').forEach(function (a) { a.classList.toggle('aktif', a.getAttribute('data-menu') === id); a.toggleAttribute('aria-current', a.getAttribute('data-menu') === id); });
+    var akt = $('#sisi a.menu.aktif'), nav = akt && akt.parentNode;     // v2.6: menu aktif selalu terlihat di sidebar yang bisa digulir
+    if (nav && nav.scrollHeight > nav.clientHeight) { var a0 = akt.offsetTop - nav.offsetTop, a1 = a0 + akt.offsetHeight; if (a0 < nav.scrollTop || a1 > nav.scrollTop + nav.clientHeight) nav.scrollTop = a0 - nav.clientHeight / 2 + akt.offsetHeight / 2; }
+  },
+  jam: function () {
+    var sp = $('#sapa'); if (sp && Sesi.boot) { var j = Number(jamWIT().slice(0, 2)), w = j < 11 ? 'pagi' : j < 15 ? 'siang' : j < 18 ? 'sore' : 'malam'; sp.innerHTML = '<b>Selamat ' + w + ', ' + esc(String(Sesi.boot.me.nama || '').split(' ')[0]) + ' <span aria-hidden="true">👋</span></b><small>' + tanggalPanjangWIT() + '</small>'; }
+    var el = $('#jamKaki'); if (el) el.textContent = (((Sesi.boot && Sesi.boot.konfig) || {}).KUTIPAN_FOOTER || 'Laik laut hari ini, selamat sampai tujuan.') + ' • ' + tanggalPanjangWIT() + ' • ' + jamWIT() + ' WIT • FLEETIQ v' + VERSI; },
   perbaruiLonceng: function (n) { var t = $('#titikNotif'); if (!t) return; t.textContent = n > 99 ? '99+' : n; t.classList.toggle('sembunyi', !n); },
   statusJaringan: function () {
     var el = $('#pitaJaringan'); if (!el) return;

@@ -2,7 +2,7 @@
  * Aturan: halaman tidak pernah memanggil fetch langsung, hanya Q() (baca) dan T() (tulis). */
 'use strict';
 var CFG = window.CONFIG || {};
-var VERSI = '2.5.0';
+var VERSI = '2.6.0';
 var ZONA = 'Asia/Jayapura';
 
 /* ======================= Utilitas ======================= */
@@ -60,21 +60,24 @@ function avatarHtml(me, ukuran) {
 }
 /** Tema warna per pengguna (disimpan di profil, berlaku di semua perangkat). */
 var Tema = {
-  PRESET: [['#6B2222', 'Maroon (bawaan)', '#56744A'], ['#1F4E79', 'Biru laut', '#2F5D62'], ['#0E6655', 'Hijau toska', '#2C5F4A'], ['#7A4E12', 'Cokelat kayu', '#5F6B3A'],
+  // v2.6: Lavender = bawaan (tampilan baru); "Maritim klasik" = warna & latar FLEETIQ lama. Warna lain hanya mengganti warna utama.
+  BAWAAN: '#6A4BDB', MARITIM: '#6B2222',
+  PRESET: [['#6A4BDB', 'Lavender (bawaan)', '#3F9A68'], ['#6B2222', 'Maritim klasik', '#56744A'], ['#1F4E79', 'Biru laut', '#2F5D62'], ['#0E6655', 'Hijau toska', '#2C5F4A'], ['#7A4E12', 'Cokelat kayu', '#5F6B3A'],
     ['#4A2C6B', 'Ungu malam', '#3E5A6B'], ['#B03A2E', 'Merah bata', '#4F6D4F'], ['#2E4053', 'Abu baja', '#3F5E5A'], ['#9C640C', 'Emas kuningan', '#3D5B4B']],
   hex: function (h) { var m = /^#?([0-9a-f]{6})$/i.exec(h || ''); if (!m) return null; var n = parseInt(m[1], 16); return [n >> 16, (n >> 8) & 255, n & 255]; },
   campur: function (h, ke, t) { var a = this.hex(h), b = this.hex(ke); if (!a || !b) return h; return '#' + a.map(function (v, i) { return ('0' + Math.round(v + (b[i] - v) * t).toString(16)).slice(-2); }).join(''); },
   terapkan: function (warna, pref) {
-    var r = document.documentElement.style, w = this.hex(warna) ? warna.toUpperCase() : '';
-    if (!w || w === '#6B2222') { ['--maroon', '--maroon-2', '--sage', '--sage-dark', '--fokus'].forEach(function (k) { r.removeProperty(k); }); }
+    var r = document.documentElement.style, w = this.hex(warna) ? warna.toUpperCase() : '', K = ['--maroon', '--maroon-2', '--rose', '--blush', '--utama-lembut', '--utama-bayang', '--t-ungu', '--t-ungu-bg', '--fokus'];
+    var maritim = w === this.MARITIM;
+    if (!w || w === this.BAWAAN || maritim) K.forEach(function (k) { r.removeProperty(k); });
     else {
-      var preset = this.PRESET.filter(function (p) { return p[0] === w; })[0], sisi = preset ? preset[2] : this.campur(w, '#2B3A33', .55), c = this.hex(w);
-      r.setProperty('--maroon', w); r.setProperty('--maroon-2', this.campur(w, '#000000', .2));
-      r.setProperty('--sage', sisi); r.setProperty('--sage-dark', this.campur(sisi, '#000000', .12));
-      r.setProperty('--fokus', '0 0 0 3px rgba(' + c.join(',') + ', .25)');
+      var c = this.hex(w), rgba = function (a) { return 'rgba(' + c.join(',') + ', ' + a + ')'; };
+      r.setProperty('--maroon', w); r.setProperty('--maroon-2', this.campur(w, '#000000', .2)); r.setProperty('--rose', this.campur(w, '#FFFFFF', .3));
+      r.setProperty('--blush', this.campur(w, '#FFFFFF', .88)); r.setProperty('--utama-lembut', this.campur(w, '#FFFFFF', .91)); r.setProperty('--utama-bayang', rgba(.28));
+      r.setProperty('--t-ungu', w); r.setProperty('--t-ungu-bg', this.campur(w, '#FFFFFF', .88)); r.setProperty('--fokus', '0 0 0 3px ' + rgba(.22));
     }
-    document.body && document.body.classList.toggle('padat', !!(pref && pref.padat));
-    var meta = document.querySelector('meta[name=theme-color]'); if (meta) meta.setAttribute('content', r.getPropertyValue('--sage') || '#56744A');
+    if (document.body) { document.body.classList.toggle('tema-maritim', maritim); document.body.classList.toggle('padat', !!(pref && pref.padat)); }
+    var meta = document.querySelector('meta[name=theme-color]'); if (meta) meta.setAttribute('content', maritim ? '#F5EEE5' : '#F4F1EE');
   }
 };
 function inisial(n) { return String(n || '?').split(/\s+/).filter(Boolean).slice(0, 2).map(function (x) { return x[0]; }).join('').toUpperCase(); }

@@ -16,6 +16,7 @@ var KdkDocx = {
 
   model: function (d) {
     var S = SpmDocx, self = this, items = d.items || [], per = {}, temuanItem = {}, lampiran = [], x = d.inspeksi || {}, k = d.kapal || {};
+    var J = function (p, def) { return typeof Pengesahan !== 'undefined' ? Pengesahan.jab(d, p, def) : def; };
     items.forEach(function (i) { per[i.k] = i; });
     (d.temuan || []).forEach(function (t) { if (t.kode_item) (temuanItem[t.kode_item] = temuanItem[t.kode_item] || []).push(t); });
     var pilih = function (kode) {          // 'B' | 'K' | ''
@@ -68,8 +69,12 @@ var KdkDocx = {
     var nilai = { nama_kapal: k.nama_kapal || '', tanggal: tanggal, cabang: k.cabang || '', tanggal_ttd: S._tglPanjang(x.tgl_selesai || x.tgl_mulai),
       c_pelaksana: x.pelaksana_nama || '', c_mengetahui: x.nakhoda || d.diketahui_nama || '',
       l_pelaksana: x.pelaksana_nama || '', l_pelaksana_jab: d.pelaksana_jabatan || 'Pelaksana inspeksi',
-      l_mengetahui: d.disetujui_nama || x.nakhoda || '', l_mengetahui_jab: d.disetujui_nama ? (d.disetujui_jabatan || 'Penyetuju') : (x.nakhoda ? 'Nakhoda KMP. ' + (u.nama_kapal_pendek || '') : ''),
+      l_mengetahui: d.disetujui_nama || x.nakhoda || '', l_mengetahui_jab: d.disetujui_nama ? (d.disetujui_jabatan || 'Penyetuju') : (x.nakhoda ? J('NAKHODA', 'Nakhoda KMP. ' + (u.nama_kapal_pendek || '')) : ''),
       verifikasi_teks: u.verifikasi_teks };
+    // v2.6: jabatan pada tabel tanda tangan Checklist TF-101.00.01 (tercetak tetap "Manager Teknik" / "Nakhoda" di formulir) — hanya bila diubah
+    var gP = J('PEMERIKSA', null), gN = J('NAKHODA', null);
+    if (gP != null) nilai.c_pelaksana_jab = gP;
+    if (gN != null) nilai.c_mengetahui_jab = gN;
     return { pilih: pilih, ket: ket, resume: resumeBaris, resumePar: resumePar, rekap: rekap, nilai: nilai, lampiran: lampiran,
       lampiranTeks: function (rekapSisa) {
         var b = [];
@@ -123,6 +128,8 @@ var KdkDocx = {
       var kl = xml.indexOf('<w:p data-fiq-lamp="1"/>'), k2 = xml.indexOf('<w:sectPr', kl), e2 = xml.indexOf('</w:sectPr>', k2) + 11;
       xml = xml.slice(0, kl) + xml.slice(kl + 24, k2) + xml.slice(k2, e2).replace(/(<w:headerReference w:type="default" r:id=")[^"]+"/, '$1rIdLampH"').replace(/<w:pgNumType[^>]*\/>/, '') + xml.slice(e2);
     }
+    if ('c_pelaksana_jab' in M.nilai) xml = xml.replace('>Manager Teknik</w:t>', '>' + S._teks(M.nilai.c_pelaksana_jab) + '</w:t>');
+    if ('c_mengetahui_jab' in M.nilai) xml = xml.replace('>Nakhoda</w:t>', '>' + S._teks(M.nilai.c_mengetahui_jab) + '</w:t>');
     xml = xml.replace(/\{\{([a-z_]+)\}\}/g, function (m, k) { return k in M.nilai ? S._teks(M.nilai[k]) : ''; });
     return xml;
   },
@@ -173,6 +180,12 @@ var KdkDocx = {
       else if ((m = /^resume:(\d+)$/.exec(nama))) tulis(nama, +m[1] === nRes && M.resume.length > nRes ? '(lanjutan resume: lihat lampiran di halaman akhir)' : M.resume[+m[1] - 1], { w: 480 });
       else if ((m = /^rk:(\d+):(\w+)$/.exec(nama))) { var r = M.rekap[+m[1] - 1]; if (r) tulis(nama, +m[1] === nRk && rkSisa.length && m[2] === 'uraian' ? r[m[2]] + ' (+' + rkSisa.length + ' lagi: lihat lampiran)' : r[m[2]], { w: { no: 22, komp: 160, uraian: 235, klas: 55 }[m[2]], h: 20, uk: 7 }); }
       else if (nama in M.nilai) tulis(nama, M.nilai[nama], nama === 'verifikasi_teks' ? { w: 300, rata: 'kanan', uk: 7, geser: verUrl ? -72 : 0 } : nama === 'tanggal' ? { w: 150, h: 26, uk: 9 } : /^(l_|c_)/.test(nama) ? { w: 130, h: 22, uk: 9 } : { w: 230, uk: 10 });
+    });
+    // v2.6: jabatan pengganti di tabel tanda tangan Checklist (kolom JABATAN, x 296–429 pt pada formulir dasar): tutup teks tetap lalu tulis
+    [['c_pelaksana', 'c_pelaksana_jab'], ['c_mengetahui', 'c_mengetahui_jab']].forEach(function (p) {
+      var t = F.satu(P.token, p[0]); if (!t || !(p[1] in M.nilai)) return;
+      K[t.p].putih(297.5, t.y0 - 3.5, 130, 17);
+      F.bungkus(M.nilai[p[1]], 124, 9).slice(0, 1).forEach(function (b) { K[t.p].teks(362.4, t.y0, b, 9, { rata: 'tengah' }); });
     });
     if (verUrl && P.token.qr) { var q = F.satu(P.token, 'qr'); K[q.p].qr((q.x1 || q.x) - 66, q.y0 - 2, 66, verUrl); }
     // halaman lampiran = halaman sebelum laporan (halaman terakhir); dibuang bila tidak ada lampiran
