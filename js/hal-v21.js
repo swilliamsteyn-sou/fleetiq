@@ -76,32 +76,43 @@ var V21 = {
   },
 
   /* ---------- Rekap bulanan ---------- */
-  rekapBulanan: function (bulan, kapalId) {
-    var rec = Laci.buka({ judul: 'Rekap berakhir ' + V21.namaBulan(bulan), lebar: 'sangat-lebar', laci: true, isi: Kerangka.html('tabel'), kaki: '<span></span>' });
-    Q('notif.rekapBulanan', { bulan: bulan, kapal_id: kapalId || '' }, { paksa: true }).then(function (d) {
-      var j = d.jadwal || {};
-      rec.setIsi('<div class="kotak kotak-info mb">' + ikon('calendar-clock') + '<div>Rekap otomatis dikirim ke email & WhatsApp setiap <b>tanggal ' + esc(j.tanggal || 28) + '</b> untuk dokumen yang berakhir bulan berikutnya' +
+  /** Rekap dokumen yang berakhir pada satu bulan. isi: 'KAPAL' (menu Sertifikat Kapal, bawaan) atau 'KRU' (menu Kru). */
+  rekapBulanan: function (bulan, kapalId, isi) {
+    var kru = isi === 'KRU', apa = kru ? 'dokumen kru' : 'sertifikat kapal';
+    var rec = Laci.buka({ judul: 'Rekap ' + apa + ' berakhir ' + V21.namaBulan(bulan), lebar: 'sangat-lebar', laci: true, isi: Kerangka.html('tabel'), kaki: '<span></span>' });
+    var muat = function (bln) {
+      bulan = bln; var h2 = rec.el.querySelector('.modal-kepala h2'); if (h2) h2.textContent = 'Rekap ' + apa + ' berakhir ' + V21.namaBulan(bulan);
+      return Q(kru ? 'notif.rekapBulananKru' : 'notif.rekapBulanan', { bulan: bulan, kapal_id: kapalId || '' }, { paksa: true });
+    };
+    var gambar = function (d) {
+      var j = d.jadwal || {}, rows = kru ? d.kru : d.kapal;
+      rec.setIsi('<div class="kotak kotak-info mb">' + ikon('calendar-clock') + '<div>Rekap ' + apa + ' dikirim otomatis ke email & WhatsApp setiap <b>tanggal ' + esc(j.tanggal || 28) + '</b> untuk dokumen yang berakhir bulan berikutnya' +
         (j.aktif ? '' : ' <b>(saat ini nonaktif)</b>') + (j.terakhir ? '. Terakhir dikirim untuk ' + esc(V21.namaBulan(j.terakhir)) : '') + '. Penerima diatur di Pengaturan → Notifikasi.</div></div>' +
-        '<div class="grid g4 kpi-grid mb"><div class="kartu kpi syarat"><b>' + d.kapal.length + '</b><span>Sertifikat kapal</span></div><div class="kartu kpi syarat"><b>' + d.kru.length + '</b><span>Dokumen kru</span></div></div>' +
-        '<h3 class="serif">Sertifikat kapal</h3><div data-a class="mb"></div><h3 class="serif">Dokumen kru</h3><div data-b></div>');
-      var kol = function (kru) { return [{ k: 'nama_kapal', l: 'Kapal', f: function (r) { return esc(namaKapalPendek(r.nama_kapal)); } },
-        { k: 'nama', l: kru ? 'Dokumen' : 'Sertifikat', f: function (r) { return '<span class="sel-utama">' + esc(r.nama) + '</span>' + (kru ? '<span class="sub">' + esc(r.pemilik) + '</span>' : ''); } },
-        { k: 'nomor', l: 'Nomor', f: function (r) { return r.nomor ? '<span class="mono kecil">' + esc(r.nomor) + '</span>' : '<span class="redup">–</span>'; } },
-        { k: 'tgl', l: 'Berakhir', f: function (r) { return '<span class="nowrap">' + tgl(r.tgl) + '</span>'; } },
-        { k: 'sisa', l: 'Sisa', kls: 'angka', f: function (r) { return sisaTeks(r.sisa); } }]; };
-      Tabel.pasang($('[data-a]', rec.el), { rows: d.kapal, padat: true, kolom: kol(false), kosong: '<p class="redup">Tidak ada sertifikat kapal yang berakhir bulan ini.</p>' });
-      Tabel.pasang($('[data-b]', rec.el), { rows: d.kru, padat: true, kolom: kol(true), kosong: '<p class="redup">Tidak ada dokumen kru yang berakhir bulan ini.</p>' });
+        '<div class="baris bungkus mb"><div class="fld"><label>Bulan</label><input class="in" type="month" value="' + esc(bulan) + '" data-ubah="gantiBulan"></div>' +
+        '<div class="kartu kpi syarat" style="min-width:160px"><b>' + rows.length + '</b><span>' + (kru ? 'Dokumen kru' : 'Sertifikat kapal') + '</span></div></div><div data-a></div>');
+      var kol = [{ k: 'nama_kapal', l: 'Kapal', f: function (r) { return esc(namaKapalPendek(r.nama_kapal)); } },
+        { k: 'nama', l: kru ? 'Dokumen' : 'Sertifikat', f: function (r) { return '<span class="sel-utama">' + esc(r.nama) + '</span>' + (kru ? '<span class="sub">' + esc(r.pemilik) + '</span>' : ''); } }]
+        .concat(kru ? [] : [{ k: 'nomor', l: 'Nomor', f: function (r) { return r.nomor ? '<span class="mono kecil">' + esc(r.nomor) + '</span>' : '<span class="redup">–</span>'; } }])
+        .concat([{ k: 'tgl', l: 'Berakhir', f: function (r) { return '<span class="nowrap">' + tgl(r.tgl) + '</span>'; } },
+          { k: 'sisa', l: 'Sisa', kls: 'angka', f: function (r) { return sisaTeks(r.sisa); } }]);
+      Tabel.pasang($('[data-a]', rec.el), { rows: rows, padat: true, kolom: kol, kosong: '<p class="redup">Tidak ada ' + apa + ' yang berakhir bulan ini.</p>' });
       rec.kaki.innerHTML = '<button class="tbl tbl-hantu" data-aksi="ekspor">' + ikon('download') + 'Ekspor</button><span class="isi-flex"></span>' +
         (d.boleh_kirim ? '<button class="tbl tbl-utama" data-aksi="kirim">' + ikon('send') + 'Kirim email & WA sekarang</button>' : '');
+      rec.aksi.gantiBulan = function (el) { if (!/^\d{4}-\d{2}$/.test(el.value)) return; rec.setIsi(Kerangka.html('tabel')); muat(el.value).then(gambar).catch(function (er) { rec.setIsi(Kosong.html('circle-alert', 'Gagal memuat', esc(er.message))); }); };
       rec.aksi.kirim = function (btn) {
-        Laci.konfirmasi({ judul: 'Kirim rekap ' + V21.namaBulan(bulan) + '?', pesan: 'Rekap dikirim ke penerima email dan WhatsApp rekap bulanan (seluruh armada).', ya: 'Kirim' }).then(function (ok) {
-          if (ok) sibuk(btn, T('notif.jalankan', { jenis: 'REKAP_BULANAN', bulan: bulan }, { sesudah: [] })).then(function (r) { Toast.ok('Rekap diantrekan: ' + (r.email || 0) + ' email, ' + (r.wa || 0) + ' WhatsApp.'); }).catch(Toast.galat.bind(Toast));
+        Laci.konfirmasi({ judul: 'Kirim rekap ' + apa + ' ' + V21.namaBulan(bulan) + '?', pesan: 'Rekap ' + apa + ' dikirim ke penerima email dan WhatsApp rekap bulanan (seluruh armada).', ya: 'Kirim' }).then(function (ok) {
+          if (ok) sibuk(btn, T('notif.jalankan', { jenis: 'REKAP_BULANAN', bulan: bulan, isi: kru ? 'KRU' : 'KAPAL' }, { sesudah: [] })).then(function (r) { Toast.ok('Rekap diantrekan: ' + (r.email || 0) + ' email, ' + (r.wa || 0) + ' WhatsApp.'); }).catch(Toast.galat.bind(Toast));
         });
       };
-      rec.aksi.ekspor = function (el) { Ekspor.menu(el, function () { return { judul: 'Rekap Dokumen Berakhir ' + V21.namaBulan(bulan), nama: 'Rekap_' + bulan, meta: [['Bulan', V21.namaBulan(bulan)]],
-        bagian: [{ judul: 'Sertifikat kapal', tabel: { kepala: ['Kapal', 'Sertifikat', 'Nomor', 'Berakhir'], baris: d.kapal.map(function (r) { return [r.nama_kapal, r.nama, r.nomor, r.tgl]; }) } },
-          { judul: 'Dokumen kru', tabel: { kepala: ['Kapal', 'Kru', 'Dokumen', 'Nomor', 'Berakhir'], baris: d.kru.map(function (r) { return [r.nama_kapal, r.pemilik, r.nama, r.nomor, r.tgl]; }) } }] }; }, { modul: 'SERTIFIKAT' }); };
-    }).catch(function (er) { rec.setIsi(Kosong.html('circle-alert', 'Gagal memuat', esc(er.message))); });
+      rec.aksi.ekspor = function (el) { Ekspor.menu(el, function () {
+        return kru ? { judul: 'Rekap Dokumen Kru Berakhir ' + V21.namaBulan(bulan), nama: 'Rekap_Kru_' + bulan, meta: [['Bulan', V21.namaBulan(bulan)]],
+            bagian: [{ judul: 'Dokumen kru', waMaks: 60, tabel: { kepala: ['Kapal', 'Kru', 'Dokumen', 'Berakhir'], baris: d.kru.map(function (r) { return [r.nama_kapal, r.pemilik, r.nama, r.tgl]; }) } }] }
+          : { judul: 'Rekap Sertifikat Kapal Berakhir ' + V21.namaBulan(bulan), nama: 'Rekap_Sertifikat_' + bulan, meta: [['Bulan', V21.namaBulan(bulan)]],
+            teksWA: function () { return Q('sertifikat.teksWa', { bulan: bulan, kapal_id: kapalId || '' }, { paksa: true }).then(function (r) { return r.teks; }); },
+            bagian: [{ judul: 'Sertifikat kapal', tabel: { kepala: ['Kapal', 'Sertifikat', 'Nomor', 'Berakhir'], baris: d.kapal.map(function (r) { return [r.nama_kapal, r.nama, r.nomor, r.tgl]; }) } }] };
+      }, { modul: kru ? 'KRU' : 'SERTIFIKAT' }); };
+    };
+    muat(bulan).then(gambar).catch(function (er) { rec.setIsi(Kosong.html('circle-alert', 'Gagal memuat', esc(er.message))); });
   }
 };
 

@@ -168,7 +168,7 @@ var HalSertifikat = {
           pilihFilter('status', 'Status', [['VALID', 'Valid / permanen'], ['AKAN', 'Akan kedaluwarsa'], ['KEDALUWARSA', 'Kedaluwarsa / belum ada'], ['LAIN', 'Lainnya']], q.status) +
           pilihFilter('pita', 'Sisa hari', [['30', '≤ 30 hari'], ['14', '≤ 14 hari'], ['7', '≤ 7 hari']], q.pita) +
           '<div class="fld"><label>Berakhir pada bulan</label><input class="in" type="month" name="bulan" value="' + esc(q.bulan || '') + '" data-ubah="saring"></div>' +
-          (q.bulan ? '<button class="tbl tbl-kecil" data-aksi="rekapBulan" title="Rekap sertifikat kapal & dokumen kru bulan ini, kirim ke email & WhatsApp">' + ikon('send', 'ik-s') + 'Rekap ' + esc(V21.namaBulan(q.bulan)) + '</button>' : '') +
+          (q.bulan ? '<button class="tbl tbl-kecil" data-aksi="rekapBulan" title="Rekap sertifikat kapal yang berakhir bulan ini, kirim ke email & WhatsApp">' + ikon('send', 'ik-s') + 'Rekap ' + esc(V21.namaBulan(q.bulan)) + '</button>' : '') +
           cariFilter(q.q, 'Cari sertifikat / nomor') +
           '<button class="tbl tbl-kecil tbl-hantu" data-aksi="reset">' + ikon('rotate-ccw', 'ik-s') + 'Reset</button>' +
           '<button class="tbl tbl-kecil" data-aksi="segarkan" title="Ambil data terbaru dari server">' + ikon('refresh-cw', 'ik-s') + 'Segarkan</button></div>' +
@@ -242,6 +242,8 @@ var HalSertifikat = {
         Ekspor.menu(el, function () {
           var rows = urutkan(saring(), 'nama_kapal');
           return { judul: 'Monitoring Sertifikat Kapal', lanskap: true, nama: 'Sertifikat_Kapal_' + hariIni(),
+            // WhatsApp: format rekap per wilayah (Ambon/Tual) untuk bulan filter "Berakhir pada bulan" (kosong = bulan berjalan)
+            teksWA: function () { return Q('sertifikat.teksWa', { bulan: q.bulan || hariIni().slice(0, 7), kapal_id: q.kapal_id || '', cabang_id: q.cabang_id || '', kategori: q.kategori || '' }, { paksa: true }).then(function (r) { return r.teks; }); },
             meta: [['Per tanggal', tgl(d.hari, true)], ['Jumlah baris', rows.length], ['Filter', [q.kapal_id ? Sesi.namaKapal(q.kapal_id) : '', q.kategori ? KATEGORI[q.kategori] || q.kategori : '', q.status || '', q.pita ? '≤ ' + q.pita + ' hari' : '', q.bulan ? 'berakhir ' + V21.namaBulan(q.bulan) : ''].filter(Boolean).join(', ') || 'Semua']],
             bagian: [{ judul: 'Ringkasan', kv: [['Valid', d.ringkas.VALID], ['Akan kedaluwarsa', d.ringkas.AKAN], ['Kedaluwarsa / belum ada', d.ringkas.KEDALUWARSA], ['Lainnya', d.ringkas.LAIN]] },
               { judul: 'Daftar sertifikat', waMaks: 40, tabel: { kepala: ['Kapal', 'Sertifikat', 'Kategori', 'Nomor', 'Berlaku s.d.', 'Sisa hari', 'Status'],

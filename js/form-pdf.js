@@ -123,14 +123,17 @@ var FormPdf = {
     };
     var aliran = function (ops) { var s = enc.encode(ops.join('\n') + '\n'); return { d: s, h: '<< /Length ' + s.length + ' >>\nstream\n' }; };
     hal.forEach(function (k, i) { if (!k || !k.ops.length) return; var a = aliran(k.ops); tambah(meta.hal[i].ovl, a.h, a.d); });
-    var no = meta.size, anak = meta.hal.filter(function (h, i) { return !buang || buang.indexOf(i) < 0; }).map(function (h) { return h.obj + ' 0 R'; });
+    var no = meta.size, urut = meta.hal.map(function (h, i) { return { i: i, ref: h.obj + ' 0 R' }; }).filter(function (h) { return !buang || buang.indexOf(h.i) < 0; });
     (tambahan || []).forEach(function (t) {
       // dasar: indeks halaman formulir sebagai latar; null = halaman kosong seukuran halaman 1 (mis. lampiran catatan)
+      // sebelum: indeks halaman formulir yang harus tetap sesudah halaman tambahan ini (mis. laporan di halaman terakhir); kosong = di akhir
       var kosong = t.dasar == null, d = meta.hal[kosong ? 0 : t.dasar], a = aliran(t.kanvas.ops), cno = no++, pno = no++;
       tambah(cno, a.h, a.d);
       tambah(pno, '<< /Type /Page /Parent ' + meta.pages + ' 0 R /MediaBox [' + d.mb.join(' ') + '] /Resources ' + d.res + ' 0 R /Contents [' + (kosong ? '' : d.isi.map(function (x) { return x + ' 0 R'; }).join(' ') + ' ') + cno + ' 0 R] >>');
-      anak.push(pno + ' 0 R');
+      var posisi = t.sebelum == null ? -1 : urut.map(function (h) { return h.i; }).indexOf(t.sebelum), baru = { i: -1, ref: pno + ' 0 R' };
+      if (posisi < 0) urut.push(baru); else urut.splice(posisi, 0, baru);
     });
+    var anak = urut.map(function (h) { return h.ref; });
     if ((tambahan || []).length || (buang || []).length) tambah(meta.pages, '<< /Type /Pages /Kids [' + anak.join(' ') + '] /Count ' + anak.length + ' >>');
     if (logo && logo.jpeg) tambah(meta.logo, '<< /Type /XObject /Subtype /Image /Width ' + logo.w + ' /Height ' + logo.h + ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + logo.jpeg.length + ' >>\nstream\n', logo.jpeg);
     xref.sort(function (a, b) { return a[0] - b[0]; });
@@ -148,7 +151,7 @@ var FormPdf = {
   _cache: {},
   ambil: function (nama) {
     if (this._cache[nama]) return Promise.resolve(this._cache[nama]);
-    var self = this, v = typeof VERSI !== 'undefined' ? VERSI : '2.4.0';
+    var self = this, v = typeof VERSI !== 'undefined' ? VERSI : '2.5.0';
     return Promise.all([fetch('./templat/' + nama + '.pdf?v=' + v, { cache: 'no-cache' }), fetch('./templat/' + nama + '.json?v=' + v, { cache: 'no-cache' })]).then(function (r) {
       if (!r[0].ok || !r[1].ok) throw new Error('Berkas PDF dasar formulir tidak ditemukan (' + nama + ').');
       return Promise.all([r[0].arrayBuffer(), r[1].json()]);

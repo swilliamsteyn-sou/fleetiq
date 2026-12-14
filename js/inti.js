@@ -2,7 +2,7 @@
  * Aturan: halaman tidak pernah memanggil fetch langsung, hanya Q() (baca) dan T() (tulis). */
 'use strict';
 var CFG = window.CONFIG || {};
-var VERSI = '2.4.1';
+var VERSI = '2.5.0';
 var ZONA = 'Asia/Jayapura';
 
 /* ======================= Utilitas ======================= */
@@ -97,7 +97,9 @@ var LABEL = {
   kategori_inv: { NAVIGASI: 'Navigasi', KESELAMATAN: 'Keselamatan (LSA)', PEMADAM: 'Pemadam (FFA)', RADIO: 'Komunikasi Radio', PUBLIKASI: 'Publikasi Nautika', MESIN: 'Mesin', UMUM: 'Umum' },
   pengadaan: { DIAJUKAN: 'Diajukan', DISETUJUI: 'Disetujui', DIPESAN: 'Dipesan', DITERIMA: 'Diterima', BATAL: 'Batal' },
   prioritas: { TINGGI: 'Tinggi', SEDANG: 'Sedang', RENDAH: 'Rendah' },
-  publikasi: { TERKOREKSI: 'Terkoreksi', PERLU_KOREKSI: 'Perlu Koreksi', USANG: 'Edisi Usang', HILANG: 'Hilang' },
+  publikasi: { TERKOREKSI: 'Terkoreksi / lengkap', PERLU_KOREKSI: 'Perlu Koreksi', USANG: 'Edisi Usang', HILANG: 'Hilang', TIDAK_ADA: 'Tidak ada', BELUM_DIPERIKSA: 'Belum diperiksa' },
+  kelompok_pub: { NAV: 'Peta & publikasi navigasi', KONV: 'Konvensi, kode & peraturan', RADIO: 'Radio & komunikasi', KAPAL: 'Manual, rencana & buku catatan kapal' },
+  jenis_pub: { PETA: 'Peta laut', KATALOG_PETA: 'Katalog peta', DAFTAR_SUAR: 'Daftar suar', KEPANDUAN: 'Kepanduan bahari', PASUT: 'Pasang surut', BERITA_PELAUT: 'Berita Pelaut Indonesia', KONVENSI: 'Konvensi / kode IMO', PERATURAN: 'Peraturan', RADIO: 'Radio', MANUAL: 'Manual / rencana / buku catatan', LAINNYA: 'Lainnya' },
   perbaikan: { DIAJUKAN: 'Diajukan', DIKERJAKAN: 'Dikerjakan', MENUNGGU_SUKU_CADANG: 'Menunggu Suku Cadang', SELESAI: 'Selesai', DIBATALKAN: 'Dibatalkan' },
   lokasi_prb: { KAPAL: 'Di Kapal (ABK)', BENGKEL: 'Bengkel Darat', GALANGAN: 'Galangan', VENDOR: 'Vendor / Teknisi Luar' },
   rencana: { RENCANA: 'Rencana', SELESAI: 'Selesai', TUNDA: 'Ditunda', BATAL: 'Batal' },
@@ -118,7 +120,7 @@ var KELAS_PIL = {
   kondisi_inv: { GOOD: 'p-laik', DAMAGED: 'p-tidak', MISSING: 'p-tidak', NEED_REPLACEMENT: 'p-syarat', NOT_CHECKED: 'p-abu' },
   pengadaan: { DIAJUKAN: 'p-syarat', DISETUJUI: 'p-biru', DIPESAN: 'p-biru', DITERIMA: 'p-laik', BATAL: 'p-pudar' },
   prioritas: { TINGGI: 'p-tidak', SEDANG: 'p-syarat', RENDAH: 'p-abu' },
-  publikasi: { TERKOREKSI: 'p-laik', PERLU_KOREKSI: 'p-syarat', USANG: 'p-tidak', HILANG: 'p-tidak' },
+  publikasi: { TERKOREKSI: 'p-laik', PERLU_KOREKSI: 'p-syarat', USANG: 'p-tidak', HILANG: 'p-tidak', TIDAK_ADA: 'p-tidak', BELUM_DIPERIKSA: 'p-abu' },
   perbaikan: { DIAJUKAN: 'p-syarat', DIKERJAKAN: 'p-biru', MENUNGGU_SUKU_CADANG: 'p-syarat', SELESAI: 'p-laik', DIBATALKAN: 'p-pudar' },
   rencana: { RENCANA: 'p-biru', SELESAI: 'p-laik', TUNDA: 'p-syarat', BATAL: 'p-pudar' },
   docking: { RENCANA: 'p-abu', NAIK_DOK: 'p-tidak', TURUN_DOK: 'p-syarat', SEA_TRIAL: 'p-syarat', SERAH_TERIMA: 'p-biru', PEMELIHARAAN: 'p-biru', SELESAI: 'p-laik', BATAL: 'p-pudar' },

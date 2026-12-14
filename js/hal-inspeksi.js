@@ -128,7 +128,10 @@ var Inspeksi = {
         bagian.push({ judul: per[b][0].nb || b, wa: false, tabel: { kepala: ['No', 'Uraian', 'Jawaban', 'Nilai', 'Catatan'], baris: rows.map(function (i) { return [i.no || '', i.u, jwb(i), i.c === 'NOK' ? 'TIDAK MEMENUHI' + (i.kl ? ' (' + i.kl + ')' : '') : i.c === 'OK' ? 'Memenuhi' : i.c, i.n]; }) } });
       });
       if (x.catatan_umum || x.rekomendasi) bagian.push({ judul: 'Catatan & rekomendasi', teks: [x.catatan_umum, x.rekomendasi ? 'Rekomendasi: ' + x.rekomendasi : ''].filter(Boolean).join('\n\n') });
-      bagian.push({ judul: 'Pengesahan', kv: [['Dilaksanakan oleh', x.pelaksana_nama], ['Diketahui (Nakhoda)', d.diketahui_nama ? d.diketahui_nama + (x.diketahui_pada ? ' · ' + tglJam(x.diketahui_pada) : '') : '–'], ['Disetujui (Marine Superintendent)', d.disetujui_nama ? d.disetujui_nama + (x.disetujui_pada ? ' · ' + tglJam(x.disetujui_pada) : '') : '–']] });
+      if (x.jenis_inspeksi === 'KDK') {      // v2.5: blok tanda tangan sama dengan Checklist TF-101.00.01 (NAMA | JABATAN | TANDA TANGAN)
+        bagian.push({ judul: 'Tanggal ' + tgl(x.tgl_selesai || x.tgl_mulai, true), wa: false, tabel: { kepala: ['', 'NAMA', 'JABATAN', 'TANDA TANGAN'],
+          baris: [['Pelaksana', x.pelaksana_nama || '', 'Manager Teknik', ''], ['Mengetahui', d.diketahui_nama || x.nakhoda || '', 'Nakhoda', '']] } });
+      } else bagian.push({ judul: 'Pengesahan', kv: [['Dilaksanakan oleh', x.pelaksana_nama], ['Diketahui (Nakhoda)', d.diketahui_nama ? d.diketahui_nama + (x.diketahui_pada ? ' · ' + tglJam(x.diketahui_pada) : '') : '–'], ['Disetujui (Marine Superintendent)', d.disetujui_nama ? d.disetujui_nama + (x.disetujui_pada ? ' · ' + tglJam(x.disetujui_pada) : '') : '–']] });
       return { judul: (LABEL.jenis_inspeksi[x.jenis_inspeksi] || 'Inspeksi') + ' — ' + k.nama_kapal, sub: (r.kepala.perusahaan || '') + ' · ' + x.inspeksi_id, nama: x.inspeksi_id,
         meta: [['Tanggal', tgl(x.tgl_selesai || x.tgl_mulai, true)], ['Skor', x.skor_kepatuhan === '' ? '–' : x.skor_kepatuhan + '%'], ['Status', LABEL.inspeksi[x.status] || x.status]],
         qr: verUrl ? { url: verUrl, kode: d.verifikasi.kode } : null, bagian: bagian };

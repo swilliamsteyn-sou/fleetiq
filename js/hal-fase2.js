@@ -93,16 +93,21 @@ var Inventaris = {
     }).catch(Toast.galat.bind(Toast));
   },
 
+  /** o: { id, data, kapal_id, katalog: [{kode, nama, kelompok, jenis, satuan}] } */
   formPublikasi: function (o) {
     o = o || {};
     if (!Sesi.boleh('INVENTARIS', o.id ? 'ubah' : 'tambah')) { Toast.awas('Anda tidak memiliki izin untuk ini.'); return; }
-    var d = o.data || {}, ubah = !!o.id;
+    var d = Object.assign({ jumlah: '1' }, o.data || {}), ubah = !!o.id, kat = o.katalog || [], katPeta = {};
+    kat.forEach(function (k) { katPeta[k.kode] = k; });
+    var opsiKat = kat.map(function (k) { return [k.kode, k.nama + ' (' + (LABEL.kelompok_pub[k.kelompok] || k.kelompok) + ')']; });
     var rec = Laci.buka({ judul: ubah ? 'Ubah publikasi nautika' : 'Tambah publikasi nautika', lebar: 'lebar', laci: true,
       isi: '<form novalidate>' + Form.html([
         ubah ? { k: 'x', t: 'html', html: '<div class="fld"><label>Kapal</label><div class="tebal">' + esc(Sesi.namaKapal(d.kapal_id)) + '</div></div>' } : { k: 'kapal_id', l: 'Kapal', t: 'pilih', w: 1, o: opsiKapal(), def: F2.kapalDef(o.kapal_id) },
-        { k: 'jenis', l: 'Jenis', t: 'pilih', kosong: false, def: 'PETA', o: [['PETA', 'Peta laut'], ['DAFTAR_SUAR', 'Daftar suar'], ['KEPANDUAN', 'Buku kepanduan bahari'], ['PASUT', 'Daftar pasang surut'], ['BERITA_PELAUT', 'Berita Pelaut Indonesia'], ['LAINNYA', 'Lainnya']] },
-        { k: 'judul', l: 'Judul', w: 1, penuh: 1 }, { k: 'nomor_peta', l: 'Nomor peta / publikasi' }, { k: 'edisi', l: 'Edisi' },
-        { k: 'tgl_terbit', l: 'Tanggal terbit', t: 'tanggal' }, { k: 'tgl_koreksi_terakhir', l: 'Koreksi terakhir', t: 'tanggal', atr: ' max="' + hariIni() + '"' },
+        { k: 'kode_jenis', l: 'Jenis standar (daftar inventaris)', t: 'pilih', o: opsiKat, b: 'Kosongkan untuk publikasi di luar daftar standar.' },
+        { k: 'jenis', l: 'Jenis', t: 'pilih', kosong: false, def: 'PETA', o: opsiLabel('jenis_pub') },
+        { k: 'judul', l: 'Judul', w: 1, penuh: 1 }, { k: 'nomor_peta', l: 'Nomor peta / publikasi' }, { k: 'edisi', l: 'Edisi / tahun' },
+        { k: 'penerbit', l: 'Penerbit' }, { k: 'jumlah', l: 'Jumlah', t: 'angka', atr: ' min="0"' }, { k: 'lokasi', l: 'Lokasi di kapal' },
+        { k: 'tgl_terbit', l: 'Tanggal terbit', t: 'tanggal' }, { k: 'tgl_koreksi_terakhir', l: 'Koreksi / pemeriksaan terakhir', t: 'tanggal', atr: ' max="' + hariIni() + '"' },
         { k: 'nomor_notice_terakhir', l: 'Nomor BPI / NtM terakhir' }, { k: 'kondisi', l: 'Kondisi', t: 'pilih', kosong: false, def: 'TERKOREKSI', o: opsiLabel('publikasi') },
         { k: 'catatan', l: 'Catatan', t: 'panjang' }], d) + '</form>',
       kaki: (ubah && Sesi.boleh('INVENTARIS', 'hapus') ? '<button class="tbl tbl-hantu" data-aksi="hapus" style="color:var(--brick)">' + ikon('trash-2') + 'Hapus</button><span class="isi-flex"></span>' : '') +
@@ -111,6 +116,13 @@ var Inventaris = {
         simpan: function (btn) { var f = $('form', rec.el); if (!Form.cekWajib(f)) return; var x = Form.baca(f); delete x.x; if (ubah) x.kapal_id = d.kapal_id; F2.tulis(btn, 'pub.simpan', { id: o.id || '', data: x }, 'Publikasi tersimpan.', f).catch(function () { }); },
         hapus: function () { Laci.konfirmasi({ judul: 'Hapus publikasi?', alasan: true, bahaya: true, ya: 'Hapus' }).then(function (a) { if (a) F2.tulis(null, 'pub.hapus', { id: o.id, alasan: a === true ? '' : a }, 'Publikasi dihapus.').catch(function () { }); }); }
       } });
+    var pk = $('[name=kode_jenis]', rec.el);
+    if (pk) pk.addEventListener('change', function () {
+      var k = katPeta[pk.value]; if (!k) return;
+      var j = $('[name=judul]', rec.el), jn = $('[name=jenis]', rec.el);
+      if (j && !j.value.trim()) j.value = k.nama;
+      if (jn && k.jenis) jn.value = k.jenis;
+    });
   },
 
   /** o: { kapal_id, sumber, ref_id, uraian, kode_jenis, prioritas, id, data } */
@@ -174,14 +186,32 @@ var Inventaris = {
     ].filter(Boolean);
   },
   kolomPublikasi: function (tanpaKapal) {
-    var JP = { PETA: 'Peta laut', DAFTAR_SUAR: 'Daftar suar', KEPANDUAN: 'Kepanduan', PASUT: 'Pasang surut', BERITA_PELAUT: 'BPI', LAINNYA: 'Lainnya' };
     return [
-      { k: 'judul', l: 'Publikasi', f: function (r) { return '<span class="sel-utama">' + esc(r.judul) + '</span><span class="sub">' + esc([JP[r.jenis] || r.jenis, r.nomor_peta, r.edisi ? 'Edisi ' + r.edisi : ''].filter(Boolean).join(' · ')) + '</span>'; } },
+      { k: 'judul', l: 'Publikasi', nilai: function (r) { return r.kelompok + ' ' + (r.kode_jenis || 'ZZZ') + ' ' + r.judul; }, f: function (r) { return '<span class="sel-utama">' + esc(r.judul) + (r.wajib === true ? ' <span class="pil p-info" title="Wajib menurut standar katalog">Wajib</span>' : '') + '</span><span class="sub">' + esc([LABEL.kelompok_pub[r.kelompok] || '', LABEL.jenis_pub[r.jenis] || r.jenis, r.nomor_peta, r.edisi ? 'Edisi ' + r.edisi : '', r.penerbit].filter(Boolean).join(' · ')) + '</span>'; } },
       tanpaKapal ? null : { k: 'nama_kapal', l: 'Kapal', f: function (r) { return esc(namaKapalPendek(r.nama_kapal)); } },
-      { k: 'tgl_koreksi_terakhir', l: 'Koreksi terakhir', nilai: function (r) { return r.umur_koreksi == null ? 99999 : r.umur_koreksi; }, f: function (r) { return r.tgl_koreksi_terakhir ? '<span class="nowrap">' + tgl(r.tgl_koreksi_terakhir) + '</span><span class="sub">' + r.umur_koreksi + ' hari lalu</span>' : '<span class="redup">Belum dicatat</span>'; } },
-      { k: 'nomor_notice_terakhir', l: 'BPI / NtM terakhir' },
+      { k: 'jumlah', l: 'Jumlah', kls: 'angka', nilai: function (r) { return Number(r.jumlah) || 0; }, f: function (r) { return '<span class="nowrap" title="' + (r.jumlah_standar ? 'Standar ' + r.jumlah_standar : 'Tanpa jumlah standar') + '">' + esc(r.jumlah || '1') + (r.jumlah_standar ? '<span class="redup"> / ' + r.jumlah_standar + '</span>' : '') + '</span>'; } },
+      { k: 'lokasi', l: 'Lokasi', f: function (r) { return esc(r.lokasi || '') || '<span class="redup">–</span>'; } },
+      { k: 'tgl_koreksi_terakhir', l: 'Koreksi / periksa', nilai: function (r) { return r.umur_koreksi == null ? 99999 : r.umur_koreksi; }, f: function (r) { return r.tgl_koreksi_terakhir ? '<span class="nowrap">' + tgl(r.tgl_koreksi_terakhir) + '</span><span class="sub">' + r.umur_koreksi + ' hari lalu' + (r.nomor_notice_terakhir ? ' · BPI ' + esc(r.nomor_notice_terakhir) : '') + '</span>' : '<span class="redup">Belum dicatat</span>'; } },
       { k: 'kondisi', l: 'Kondisi', f: function (r) { return pil('publikasi', r.kondisi); } }
     ].filter(Boolean);
+  },
+  /** Dokumen ekspor "Daftar Inventaris Publikasi Nautika": satu bagian per kapal × kelompok. */
+  dokPublikasi: function (rows, q) {
+    var perKapal = {}, urutKapal = [];
+    rows.forEach(function (r) { if (!perKapal[r.kapal_id]) { perKapal[r.kapal_id] = []; urutKapal.push(r.kapal_id); } perKapal[r.kapal_id].push(r); });
+    var bagian = [];
+    urutKapal.forEach(function (kid) {
+      var rs = perKapal[kid];
+      ['NAV', 'KONV', 'RADIO', 'KAPAL'].forEach(function (g) {
+        var b = rs.filter(function (r) { return r.kelompok === g; }); if (!b.length) return;
+        bagian.push({ judul: (urutKapal.length > 1 ? rs[0].nama_kapal + ' · ' : '') + LABEL.kelompok_pub[g], tabel: { kepala: ['No', 'Publikasi', 'Nomor / Edisi', 'Penerbit', 'Jumlah', 'Lokasi', 'Koreksi / periksa terakhir', 'BPI / NtM', 'Kondisi', 'Keterangan'],
+          baris: b.map(function (r, i) { return [i + 1, r.judul, [r.nomor_peta, r.edisi].filter(Boolean).join(' / '), r.penerbit || '', r.jumlah || '1', r.lokasi || '', r.tgl_koreksi_terakhir ? tgl(r.tgl_koreksi_terakhir) : '', r.nomor_notice_terakhir || '', LABEL.publikasi[r.kondisi] || r.kondisi, [r.wajib === true ? 'Wajib' : r.wajib === false ? 'Disarankan' : '', r.regulasi, r.catatan].filter(Boolean).join('; ')]; }) } });
+      });
+    });
+    var namaK = urutKapal.length === 1 ? perKapal[urutKapal[0]][0].nama_kapal : 'Semua kapal';
+    return { judul: 'Daftar Inventaris Publikasi Nautika', lanskap: true, nama: 'Inventaris_Publikasi_' + namaK.replace(/\W+/g, '_'),
+      meta: [['Kapal', namaK], ['Tanggal', tgl(hariIni(), true)], ['Jumlah item', rows.length]],
+      bagian: bagian.concat(urutKapal.length === 1 ? [{ judul: 'Pengesahan', wa: false, tabel: { kepala: ['', 'NAMA', 'JABATAN', 'TANDA TANGAN'], baris: [['Diperiksa oleh', '', 'Mualim II', ''], ['Mengetahui', '', 'Nakhoda', '']] } }] : []) };
   },
   kesiapanHtml: function (rows, katalog) {
     if (!rows.length) return Kosong.html('package', 'Belum ada kapal', '');
@@ -200,7 +230,7 @@ var Inventaris = {
 
 Router.daftar('inventaris', {
   judul: 'Inventaris', kerangka: 'tabel',
-  muat: function (q) { var s = (q || {}).seg || 'peralatan'; return s === 'standar' ? [['inv.standar', (q || {}).kapal_id ? { kapal_id: q.kapal_id } : {}]] : s === 'publikasi' ? [['pub.list', {}]] : s === 'pengadaan' ? [['pgd.list', {}]] : [['inv.list', {}]]; },
+  muat: function (q) { var s = (q || {}).seg || 'peralatan'; return s === 'standar' ? [['inv.standar', (q || {}).kapal_id ? { kapal_id: q.kapal_id } : {}]] : s === 'publikasi' ? [['pub.list', (q || {}).kapal_id ? { kapal_id: q.kapal_id } : {}]] : s === 'pengadaan' ? [['pgd.list', {}]] : [['inv.list', {}]]; },
   render: function (ctx) {
     var q = ctx.q, seg = q.seg || 'peralatan', m = this.muat(q)[0];
     return Q(m[0], m[1]).then(function (d) {
@@ -237,12 +267,23 @@ Router.daftar('inventaris', {
         kepalaEks = ['Kapal', 'Peralatan', 'Kategori', 'Merek/Tipe', 'No. Seri', 'Jumlah', 'Lokasi', 'Kondisi', 'Kedaluwarsa', 'Servis berikut', 'Kesiapan'];
         barisEks = function (r) { return [r.nama_kapal, r.nama, LABEL.kategori_inv[r.kategori] || r.kategori, r.merek_tipe, r.nomor_seri, r.jumlah, r.lokasi_di_kapal, LABEL.kondisi_inv[r.kondisi] || r.kondisi, r.tgl_kedaluwarsa, r.tgl_servis_berikut, r.siap ? (r.masalah.length ? 'Perlu perhatian: ' + r.masalah.join(', ') : 'Siap') : 'Tidak siap: ' + r.masalah.join(', ')]; };
       } else if (seg === 'publikasi') {
-        h += '<div class="kartu filter-bar mb">' + F2.filterKapal(q) + pilihFilter('kondisi', 'Kondisi', opsiLabel('publikasi'), q.kondisi) + cariFilter(q.q, 'Cari judul / nomor peta') + '</div>' +
-          '<p class="redup kecil">Kendali koreksi peta & publikasi nautika (NR-104.03.01). Publikasi yang perlu koreksi atau edisi usang dihitung di dashboard Inventaris.</p><div class="kartu" data-tabel></div>';
-        saring = function () { var t = (q.q || '').toLowerCase(); return d.rows.filter(function (r) { if (q.kapal_id && r.kapal_id !== q.kapal_id) return false; if (q.kondisi && r.kondisi !== q.kondisi) return false; return !t || (r.judul + ' ' + r.nomor_peta + ' ' + r.nama_kapal).toLowerCase().indexOf(t) >= 0; }); };
-        kolom = Inventaris.kolomPublikasi(); judulEks = 'Publikasi Nautika';
-        kepalaEks = ['Kapal', 'Jenis', 'Judul', 'Nomor', 'Edisi', 'Koreksi terakhir', 'BPI/NtM terakhir', 'Kondisi'];
-        barisEks = function (r) { return [r.nama_kapal, r.jenis, r.judul, r.nomor_peta, r.edisi, r.tgl_koreksi_terakhir, r.nomor_notice_terakhir, LABEL.publikasi[r.kondisi] || r.kondisi]; };
+        var pr = d.rows.filter(function (r) { return !q.kapal_id || r.kapal_id === q.kapal_id; }), rk = d.ringkas;
+        var nBelum = hitung(pr, function (r) { return r.kondisi === 'BELUM_DIPERIKSA'; }), nPerlu = hitung(pr, function (r) { return ['PERLU_KOREKSI', 'USANG'].indexOf(r.kondisi) >= 0; }), nTiada = hitung(pr, function (r) { return ['TIDAK_ADA', 'HILANG'].indexOf(r.kondisi) >= 0; });
+        h += '<div class="grid g4 kpi-grid mb">' + (rk ? F2.kpi(rk.wajib_ok + '/' + rk.wajib, 'Wajib terpenuhi', rk.wajib_ok < rk.wajib ? 'syarat' : 'laik') : F2.kpi(pr.length, 'Item tercatat', '')) +
+          F2.kpi(nPerlu, 'Perlu koreksi / usang', nPerlu ? 'syarat' : '', 'kpi', 'perlu', q.k === 'perlu') + F2.kpi(nTiada, 'Tidak ada / hilang', nTiada ? 'tidak' : '', 'kpi', 'tiada', q.k === 'tiada') +
+          F2.kpi(nBelum, 'Belum diperiksa', '', 'kpi', 'belum', q.k === 'belum') + '</div>';
+        if (boleh.tambah && (q.kapal_id ? (d.belum_ada || []).length : true)) h += '<div class="kotak kotak-info mb">' + ikon('list-checks') + '<div class="isi-flex kecil">' +
+          (q.kapal_id ? '<b>' + d.belum_ada.length + ' jenis publikasi standar belum ada di daftar kapal ini</b> (' + esc(d.belum_ada.slice(0, 5).join(', ')) + (d.belum_ada.length > 5 ? ', …' : '') + ').' : 'Daftar standar dibuat dari Katalog Inventaris kategori Publikasi (jumlah mengikuti aturan per kapal). Jenis yang sudah ada tidak dibuat ulang.') +
+          '</div><button class="tbl" data-aksi="standarPub">' + ikon('plus') + (q.kapal_id ? 'Lengkapi daftar standar' : 'Buat daftar standar semua kapal') + '</button></div>';
+        h += '<div class="kartu filter-bar mb">' + F2.filterKapal(q) + pilihFilter('kelompok', 'Kelompok', opsiLabel('kelompok_pub'), q.kelompok) + pilihFilter('kondisi', 'Kondisi', opsiLabel('publikasi'), q.kondisi) + cariFilter(q.q, 'Cari judul / nomor peta / lokasi') + '</div>' +
+          '<p class="redup kecil">Daftar inventaris peta & publikasi nautika per kapal, termasuk kendali koreksi peta (NR-104.03.01). Item berkode standar ikut dihitung di Standar per kapal; yang perlu koreksi, usang, atau tidak ada muncul di dashboard Inventaris.</p><div class="kartu" data-tabel></div>';
+        saring = function () { var t = (q.q || '').toLowerCase(); return d.rows.filter(function (r) {
+          if (q.kapal_id && r.kapal_id !== q.kapal_id) return false; if (q.kondisi && r.kondisi !== q.kondisi) return false; if (q.kelompok && r.kelompok !== q.kelompok) return false;
+          if (q.k === 'perlu' && ['PERLU_KOREKSI', 'USANG'].indexOf(r.kondisi) < 0) return false; if (q.k === 'tiada' && ['TIDAK_ADA', 'HILANG'].indexOf(r.kondisi) < 0) return false; if (q.k === 'belum' && r.kondisi !== 'BELUM_DIPERIKSA') return false;
+          return !t || (r.judul + ' ' + r.nomor_peta + ' ' + r.nama_kapal + ' ' + (r.lokasi || '') + ' ' + (r.penerbit || '')).toLowerCase().indexOf(t) >= 0; }); };
+        kolom = Inventaris.kolomPublikasi(!!q.kapal_id); judulEks = 'Publikasi Nautika';
+        kepalaEks = ['Kapal', 'Kelompok', 'Jenis', 'Judul', 'Nomor', 'Edisi', 'Penerbit', 'Jumlah', 'Lokasi', 'Koreksi terakhir', 'BPI/NtM terakhir', 'Kondisi'];
+        barisEks = function (r) { return [r.nama_kapal, LABEL.kelompok_pub[r.kelompok] || r.kelompok, LABEL.jenis_pub[r.jenis] || r.jenis, r.judul, r.nomor_peta, r.edisi, r.penerbit, r.jumlah, r.lokasi, r.tgl_koreksi_terakhir, r.nomor_notice_terakhir, LABEL.publikasi[r.kondisi] || r.kondisi]; };
       } else {
         var jalan = d.rows.filter(function (r) { return ['DITERIMA', 'BATAL'].indexOf(r.status) < 0 && (!q.kapal_id || r.kapal_id === q.kapal_id); });
         h += '<div class="grid g4 kpi-grid mb">' + F2.kpi(jalan.length, 'Berjalan', '', 'kpi', 'jalan', q.k === 'jalan') + F2.kpi(hitung(jalan, function (r) { return r.prioritas === 'TINGGI'; }), 'Prioritas tinggi', 'tidak', 'kpi', 'tinggi', q.k === 'tinggi') +
@@ -261,7 +302,7 @@ Router.daftar('inventaris', {
       var tabel = Tabel.pasang($('[data-tabel]', ctx.el), { id: 'inv_' + seg, rows: saring(), kolom: kolom,
         klik: function (r, e) {
           if (seg === 'peralatan') Inventaris.form({ id: r.inventaris_id, data: r });
-          else if (seg === 'publikasi') Inventaris.formPublikasi({ id: r.publikasi_id, data: r });
+          else if (seg === 'publikasi') Inventaris.formPublikasi({ id: r.publikasi_id, data: r, katalog: d.katalog });
           else Inventaris.menuPengadaan(e.target.closest('tr'), r, boleh);
         },
         kosong: Kosong.html(seg === 'pengadaan' ? 'send' : seg === 'publikasi' ? 'book-open' : 'package', 'Belum ada data', seg === 'peralatan' ? 'Tambahkan peralatan per kapal. Jenis peralatan diambil dari Katalog Inventaris (Master Data).' : 'Ubah filter atau tambahkan data baru.') });
@@ -269,8 +310,9 @@ Router.daftar('inventaris', {
       ctx.aksi.saring = function (el) { var p = {}; p[el.name] = el.value; if (el.name === 'kapal_id') { gantiQ(ctx, Object.assign({}, q, p)); ctx.muatUlang(); return; } ubahQ(p); };
       ctx.aksi.cari = debounce(function (el) { ubahQ({ q: el.value }); }, 160);
       ctx.aksi.kpi = function (el) { var v = el.getAttribute('data-v'); gantiQ(ctx, Object.assign({}, q, { k: q.k === v ? '' : v })); ctx.muatUlang(); };
-      ctx.aksi.tambah = function () { if (seg === 'publikasi') Inventaris.formPublikasi({ kapal_id: q.kapal_id }); else if (seg === 'pengadaan') Inventaris.formPengadaan({ kapal_id: q.kapal_id }); else Inventaris.form({ kapal_id: q.kapal_id }); };
-      ctx.aksi.ekspor = function (el) { Ekspor.menu(el, function () { var rs = saring(); return { judul: judulEks, lanskap: true, nama: judulEks.replace(/\s+/g, '_') + '_' + hariIni(), meta: [['Tanggal', tgl(hariIni(), true)], ['Jumlah', rs.length]], bagian: [{ judul: judulEks, tabel: { kepala: kepalaEks, baris: rs.map(barisEks) } }] }; }, { modul: 'INVENTARIS' }); };
+      ctx.aksi.standarPub = function (btn) { Laci.konfirmasi({ judul: q.kapal_id ? 'Lengkapi daftar standar publikasi?' : 'Buat daftar standar publikasi untuk semua kapal?', pesan: 'Jenis publikasi standar yang belum ada akan ditambahkan dengan kondisi "Belum diperiksa". Data yang sudah ada tidak diubah.', ya: 'Buat' }).then(function (a) { if (a) F2.tulis(btn, 'pub.terapkanStandar', q.kapal_id ? { kapal_id: q.kapal_id } : {}, 'Daftar publikasi diperbarui.').catch(function () { }); }); };
+      ctx.aksi.tambah = function () { if (seg === 'publikasi') Inventaris.formPublikasi({ kapal_id: q.kapal_id, katalog: d.katalog }); else if (seg === 'pengadaan') Inventaris.formPengadaan({ kapal_id: q.kapal_id }); else Inventaris.form({ kapal_id: q.kapal_id }); };
+      ctx.aksi.ekspor = function (el) { Ekspor.menu(el, function () { var rs = saring(); if (seg === 'publikasi') return Inventaris.dokPublikasi(rs, q); return { judul: judulEks, lanskap: true, nama: judulEks.replace(/\s+/g, '_') + '_' + hariIni(), meta: [['Tanggal', tgl(hariIni(), true)], ['Jumlah', rs.length]], bagian: [{ judul: judulEks, tabel: { kepala: kepalaEks, baris: rs.map(barisEks) } }] }; }, { modul: 'INVENTARIS' }); };
     });
   }
 });
@@ -493,7 +535,7 @@ Router.daftar('perawatan', {
       ctx.aksi.cari = debounce(function (el) { ubahQ({ q: el.value }); }, 160);
       ctx.aksi.kpi = function (el) { var v = el.getAttribute('data-v'); gantiQ(ctx, Object.assign({}, q, { k: q.k === v ? '' : v })); ctx.muatUlang(); };
       ctx.aksi.tambah = function () { if (seg === 'perbaikan') Perawatan.formPerbaikan({ kapal_id: q.kapal_id }); else if (seg === 'rencana') Perawatan.formRencana({ kapal_id: q.kapal_id }); else Perawatan.formKegiatan({ kapal_id: q.kapal_id }); };
-      ctx.aksi.ekspor = function (el) { Ekspor.menu(el, function () { var rs = saring(); return { judul: judulEks, lanskap: true, nama: judulEks.replace(/\W+/g, '_') + '_' + hariIni(), meta: [['Tanggal', tgl(hariIni(), true)], ['Jumlah', rs.length]], bagian: [{ judul: judulEks, tabel: { kepala: kepalaEks, baris: rs.map(barisEks) } }] }; }, { modul: 'PERAWATAN' }); };
+      ctx.aksi.ekspor = function (el) { Ekspor.menu(el, function () { var rs = saring(); if (seg === 'publikasi') return Inventaris.dokPublikasi(rs, q); return { judul: judulEks, lanskap: true, nama: judulEks.replace(/\W+/g, '_') + '_' + hariIni(), meta: [['Tanggal', tgl(hariIni(), true)], ['Jumlah', rs.length]], bagian: [{ judul: judulEks, tabel: { kepala: kepalaEks, baris: rs.map(barisEks) } }] }; }, { modul: 'PERAWATAN' }); };
     });
   }
 });
@@ -829,13 +871,14 @@ Router.daftar('operasional', {
  * ===================================================================== */
 var SafeManning = {
   /** Kartu evaluasi satu kapal. e = evaluasiPengawakan_ (null = belum ada dokumen). */
-  kartu: function (k, e, boleh, ringkas) {
+  kartu: function (k, e, boleh, ringkas, diKru) {
     if (!e) return '<section class="kartu"><div class="kartu-kepala"><h3>' + ikon('ship') + esc(k.nama_kapal) + '</h3><span class="pil p-abu">Belum ada Safe Manning</span></div><div class="kartu-isi kecil redup">Kriteria Safe Manning dinilai NA sampai dokumen diisi.' +
       (boleh && boleh.tambah ? ' <a href="#" data-aksi="smBaru" data-kapal="' + esc(k.kapal_id) + '">Isi dokumen</a>' : '') + '</div></section>';
     var sm = e.sm, st = e.patuh ? 'OK' : e.kurang ? 'KURANG' : 'IJAZAH';
     return '<section class="kartu"><div class="kartu-kepala"><h3>' + ikon('shield-check') + esc(k.nama_kapal) + '</h3><div class="baris">' + pil('sm', st, e.patuh ? 'Memenuhi' : null) +
       (boleh && boleh.ubah ? '<button class="tbl tbl-kecil tbl-hantu tbl-ikon" data-aksi="smUbah" data-kapal="' + esc(k.kapal_id) + '" title="Ubah dokumen">' + ikon('pencil', 'ik-s') + '</button>' : '') + '</div></div><div class="kartu-isi kolom">' +
-      '<div class="kecil">No. <b class="mono">' + esc(sm.nomor_dokumen) + '</b> · ' + esc(sm.tempat_terbit || '') + ' · berlaku s.d. ' + tgl(sm.tgl_kedaluwarsa) + ' ' + pil('dokumen', sm.status) + '</div>' +
+      (diKru ? '<div class="kecil redup">Dasar: Safe Manning No. <b class="mono">' + esc(sm.nomor_dokumen) + '</b>' + (sm.tempat_terbit ? ' · ' + esc(sm.tempat_terbit) : '') + '. Masa berlaku dokumen dipantau di menu Sertifikat Kapal.</div>'
+        : '<div class="kecil">No. <b class="mono">' + esc(sm.nomor_dokumen) + '</b> · ' + esc(sm.tempat_terbit || '') + ' · berlaku s.d. ' + tgl(sm.tgl_kedaluwarsa) + ' ' + pil('dokumen', sm.status) + '</div>') +
       '<div class="grid g3">' + F2.kpi(e.jumlah_minimum, 'Minimum') + F2.kpi(e.jumlah_onboard, 'On board', e.jumlah_onboard < e.jumlah_minimum ? 'tidak' : 'laik') + F2.kpi(e.kurang + e.ijazah_kurang, 'Kekurangan', e.kurang + e.ijazah_kurang ? 'tidak' : 'laik') + '</div>' +
       (ringkas ? '' : '<div class="tabel-wadah m-polos"><table class="tb tb-padat"><thead><tr><th>Jabatan Safe Manning</th><th>Ijazah minimum</th><th class="angka">Min</th><th class="angka">Terisi</th><th>Kru</th><th>Status</th></tr></thead><tbody>' +
         e.baris.map(function (b) {
@@ -923,7 +966,7 @@ var SafeManning = {
         '<div class="kartu filter-bar mb">' + (d.kapal.length > 1 ? '<div class="fld"><label>Kapal</label><select class="in" name="kapal_id" data-ubah="saringSm"><option value="">Semua</option>' + d.kapal.map(function (k) { return '<option value="' + esc(k.kapal_id) + '"' + (q.kapal_id === k.kapal_id ? ' selected' : '') + '>' + esc(k.nama_kapal) + '</option>'; }).join('') + '</select></div>' : '') +
         '<div class="isi-flex"></div>' + (d.boleh.tambah && ada.length < d.kapal.length ? '<button class="tbl tbl-kecil" data-aksi="imporSm">' + ikon('file-up', 'ik-s') + 'Impor data Safe Manning bawaan</button>' : '') + '</div>' +
         '<div class="kotak kotak-info mb">' + ikon('info') + '<div class="kecil">Dasar evaluasi: <b>Safe Manning Certificate</b> tiap kapal (jumlah minimum awak & ijazah minimum per jabatan) dibandingkan dengan kru <b>On Board</b> dan COC/sertifikat yang masih berlaku. Hasilnya masuk Matriks Kelaiklautan (KLM-12 jumlah awak, KLM-13 ijazah). Pastikan penempatan kru on board sudah lengkap agar penilaian akurat.</div></div>' +
-        '<div class="kolom gap-l">' + rows.map(function (k) { return SafeManning.kartu(k, k.evaluasi, d.boleh); }).join('') + '</div>';
+        '<div class="kolom gap-l">' + rows.map(function (k) { return SafeManning.kartu(k, k.evaluasi, d.boleh, false, true); }).join('') + '</div>';
       SafeManning.pasangAksi(ctx.aksi);
       ctx.aksi.saringSm = function (el) { var p = Object.assign({}, q); p.kapal_id = el.value; ctx.pergi(p); };
       ctx.aksi.imporSm = function (el) { SafeManning.imporCsv(el); };

@@ -10,7 +10,8 @@ var Formulir = {
   /** Kop formulir HTML (pratinjau editor & cetak PDF). f = data.formulir; lembar = kop lembar lain (opsional). */
   kopHtml: function (f, lembar, hal) {
     f = f || {}; var k = lembar || f;
-    var baris = [['No. Dokumen', k.nomor_dokumen], k.edisi ? ['Edisi', k.edisi] : null, ['Revisi', k.revisi], ['Berlaku Efektif', k.tgl_berlaku ? Formulir.tglPanjang(k.tgl_berlaku) : ''], ['Halaman', hal || '']].filter(Boolean);
+    var baris = (k.kop_baris || [['No. Dokumen', k.nomor_dokumen], k.edisi ? ['Edisi', k.edisi] : null, ['Revisi', k.revisi], ['Berlaku Efektif', k.tgl_berlaku ? Formulir.tglPanjang(k.tgl_berlaku) : ''], ['Halaman', hal || '']])
+      .filter(Boolean).map(function (b) { return b[1] === null ? [b[0], hal || ''] : b; });
     var logoKanan = f.logo_kanan ? '<td class="k-logo" rowspan="' + baris.length + '" style="width:14%"><img src="' + esc(f.logo_kanan) + '" alt=""></td>' : '';
     return '<table class="kop-fm"><tbody>' + baris.map(function (b, i) {
       return '<tr>' + (i === 0 ? '<td class="k-logo" rowspan="' + baris.length + '">' + (f.logo ? '<img src="' + esc(f.logo) + '" alt="">' : '<b>' + esc(f.perusahaan || '') + '</b>') + '</td>' +
@@ -102,6 +103,14 @@ var CetakUmum = {
       '.qr{margin-top:12px;display:flex;gap:10px;align-items:center;page-break-inside:avoid;font-size:9px}.kaki-fm{display:flex;justify-content:space-between;gap:10px;font:italic 8.5px Arial;border-top:1px solid #000;padding-top:3px;margin-top:4px}' +
       'thead{display:table-header-group}tfoot{display:table-footer-group}table.halaman{width:100%;border-collapse:collapse}table.halaman>thead>tr>td,table.halaman>tfoot>tr>td{padding:0}';
     var isi = '<h3>Identitas</h3><table class="id">' + m.identitas.map(function (r) { return '<tr><td>' + esc(r[0]) + '</td><td>: ' + esc(r[1]) + '</td></tr>'; }).join('') + '</table>';
+    var ringkasHtml = '<h3>' + esc(m.judulRingkasan || 'Ringkasan hasil') + '</h3><table class="isi"><tbody>' + m.ringkasan.map(function (r) { return '<tr><td style="width:40%">' + esc(r[0]) + '</td><td>' + esc(r[1]) + '</td></tr>'; }).join('') + '</tbody></table>';
+    if (m.khusus) {          // v2.5: tabel khusus (mis. Defect Report) menggantikan checklist per bagian; ringkasan didahulukan
+      isi += ringkasHtml;
+      m.khusus.forEach(function (t) {
+        isi += '<h3>' + esc(t.judul) + '</h3><table class="isi"><thead><tr>' + t.kolom.map(function (c) { return '<th style="width:' + c[1] + '%">' + esc(c[0]) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+          (t.baris.length ? t.baris.map(function (r) { return '<tr>' + r.map(function (v, j) { return '<td' + (j === 0 || t.kolom[j][1] <= 9 ? ' class="c"' : '') + '>' + esc(v) + '</td>'; }).join('') + '</tr>'; }).join('') : '<tr><td colspan="' + t.kolom.length + '" class="c">' + esc(t.kosong || 'Tidak ada data.') + '</td></tr>') + '</tbody></table>';
+      });
+    }
     m.bagian.forEach(function (b) {
       var ko = b.kolomOpsi, na = m.op.kolom_na !== 'TIDAK', bk = m.op.bukti !== 'TIDAK';
       isi += '<h3>' + esc(b.judul) + '</h3><table class="isi"><thead><tr><th style="width:6%">No</th><th>Uraian</th>' + (ko ? ko.map(function (o) { return '<th style="width:8%">' + esc(o) + '</th>'; }).join('') : '<th style="width:18%">Hasil</th>') +
@@ -113,7 +122,7 @@ var CetakUmum = {
             (na ? '<td class="c">' + (r.na ? '✓' : '') + '</td>' : '') + '<td>' + esc(r.ket) + '</td>' + (bk ? '<td class="c">' + (r.lamp.length ? 'Lamp. ' + r.lamp.join(', ') : '') + '</td>' : '') + '</tr>';
         }).join('') + '</tbody></table>';
     });
-    isi += '<h3>Ringkasan hasil</h3><table class="isi"><tbody>' + m.ringkasan.map(function (r) { return '<tr><td style="width:40%">' + esc(r[0]) + '</td><td>' + esc(r[1]) + '</td></tr>'; }).join('') + '</tbody></table>';
+    if (!m.khusus) isi += ringkasHtml;
     if (m.d.temuan.length) isi += '<h3>Temuan</h3><table class="isi"><thead><tr><th style="width:6%">No</th><th>Uraian temuan</th><th style="width:14%">Klasifikasi</th><th style="width:14%">Batas waktu</th><th style="width:14%">Status</th></tr></thead><tbody>' +
       m.d.temuan.map(function (t, i) { return '<tr><td class="c">' + (i + 1) + '</td><td>' + esc(t.uraian) + '</td><td class="c">' + esc(LABEL.klasifikasi[t.klasifikasi] || t.klasifikasi) + '</td><td class="c">' + esc(t.batas_waktu ? Formulir.tglPanjang(t.batas_waktu) : '') + '</td><td class="c">' + esc(LABEL.temuan[t.status] || t.status) + '</td></tr>'; }).join('') + '</tbody></table>';
     if (m.x.catatan_umum || m.x.rekomendasi) isi += '<h3>Catatan &amp; rekomendasi</h3><table class="isi"><tbody><tr><td style="white-space:pre-line">' + esc([m.x.catatan_umum, m.x.rekomendasi ? 'Rekomendasi: ' + m.x.rekomendasi : ''].filter(Boolean).join('\n\n')) + '</td></tr></tbody></table>';
@@ -124,6 +133,7 @@ var CetakUmum = {
       if (foto.length) isi += '<div class="lamp">' + foto.map(function (l) { return '<figure><img src="' + l.data + '" alt=""><figcaption>Lamp. ' + l.no + ' — ' + esc(l.item.slice(0, 90)) + '</figcaption></figure>'; }).join('') + '</div>';
     }
     // pengesahan & QR selalu di akhir dokumen
+    if (m.f.tata_letak === 'KDK') isi += CetakUmum.ttdKdkHtml(m); else
     isi += '<h3>Pengesahan</h3><table class="ttd"><tr>' + m.ttd.map(function (t) { return '<td style="width:' + Math.floor(100 / m.ttd.length) + '%">' + esc(t.label) + '<br>' + esc(t.jabatan) + '<div style="height:46px"></div><b><u>' + esc(t.nama || '(..............................)') + '</u></b>' + (t.tgl ? '<br><small>' + esc(Formulir.tglPanjang(t.tgl)) + '</small>' : '') + '</td>'; }).join('') + '</tr></table>';
     if (m.qr) isi += '<div class="qr">' + QR.svg(m.qr.url, 92) + '<div><b>Verifikasi keaslian dokumen</b><br>Pindai kode QR atau buka ' + esc(m.qr.url) + '<br>Kode: ' + esc(m.qr.kode) + '</div></div>';
     var h = '<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><title>' + esc(m.nama) + '</title><style>' + gaya + '</style></head><body>' +
@@ -132,6 +142,17 @@ var CetakUmum = {
     var doc = fr.contentWindow.document; doc.open(); doc.write(h); doc.close();
     setTimeout(function () { try { fr.contentWindow.focus(); fr.contentWindow.print(); } catch (e) { var w = window.open(''); if (w) { w.document.write(h); w.document.close(); w.print(); } } setTimeout(function () { fr.remove(); }, 60000); }, 500);
     return h;
+  },
+  /** Blok tanda tangan Checklist Inspeksi Kondisi Kapal TF-101.00.01: Pelaksana (Manager Teknik) & Mengetahui (Nakhoda). */
+  ttdKdk: function (m) {
+    var cari = function (p) { return m.ttd.filter(function (t, i) { return (m.f.penanda_tangan || [])[i] && m.f.penanda_tangan[i].peran === p; })[0] || {}; };
+    var a = cari('PEMERIKSA'), b = cari('NAKHODA');
+    return { tanggal: Formulir.tglPanjang(m.x.tgl_selesai || m.x.tgl_mulai), baris: [['Pelaksana', a.nama || m.x.pelaksana_nama || '', a.jabatan && a.jabatan !== 'Pemeriksa' ? a.jabatan : 'Manager Teknik', ''], ['Mengetahui', b.nama || m.d.diketahui_nama || m.x.nakhoda || '', b.jabatan || 'Nakhoda', '']] };
+  },
+  ttdKdkHtml: function (m) {
+    var b = this.ttdKdk(m);
+    return '<div style="page-break-inside:avoid;margin-top:12px"><div style="text-align:right;font-weight:700">Tanggal ' + esc(b.tanggal) + '</div><table class="isi"><tr><th style="width:25%"></th><th style="width:25%">NAMA</th><th style="width:25%">JABATAN</th><th style="width:25%">TANDA TANGAN</th></tr>' +
+      b.baris.map(function (r) { return '<tr style="height:42px">' + r.map(function (v) { return '<td class="c" style="vertical-align:middle">' + esc(v) + '</td>'; }).join('') + '</tr>'; }).join('') + '</table></div>';
   },
   jenisBerkas: function (m) { m = String(m || ''); return /^image/.test(m) ? 'Foto' : /^video/.test(m) ? 'Video' : /pdf/.test(m) ? 'PDF' : /word/.test(m) ? 'Word' : /sheet|excel/.test(m) ? 'Excel' : 'Berkas'; },
 
@@ -157,7 +178,7 @@ var CetakUmum = {
     var tabel = function (lebar, barisXml, kepala) { return '<w:tbl><w:tblPr><w:tblW w:w="' + area + '" w:type="dxa"/>' + batas + '<w:tblLayout w:type="fixed"/><w:tblCellMar><w:left w:w="70" w:type="dxa"/><w:right w:w="70" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>' + lebar.map(function (w) { return '<w:gridCol w:w="' + w + '"/>'; }).join('') + '</w:tblGrid>' + (kepala || '') + barisXml + '</w:tbl>'; };
     var lebarP = function (persen) { var tot = 0, arr = persen.map(function (p, i) { var w = i === persen.length - 1 ? 0 : Math.round(area * p / 100); tot += w; return w; }); arr[arr.length - 1] = area - tot; return arr; };
     // ---- header (kop di setiap halaman) ----
-    var kopBaris = [['No. Dokumen', f.nomor_dokumen], f.edisi ? ['Edisi', f.edisi] : null, ['Revisi', f.revisi], ['Berlaku Efektif', f.tgl_berlaku ? Formulir.tglPanjang(f.tgl_berlaku) : ''], ['Halaman', null]].filter(Boolean);
+    var kopBaris = (f.kop_baris || [['No. Dokumen', f.nomor_dokumen], f.edisi ? ['Edisi', f.edisi] : null, ['Revisi', f.revisi], ['Berlaku Efektif', f.tgl_berlaku ? Formulir.tglPanjang(f.tgl_berlaku) : ''], ['Halaman', null]]).filter(Boolean);
     var lk = lebarP(f.logo_kanan ? [19, 41, 13, 14, 13] : [21, 48, 15, 16]), relH = [];
     var simpanRel = rel; rel = relH;
     var logoKiri = f.logo ? par([gambar(f.logo, lk[0] * 635 - 80000, 560000, 'logo')], { jc: 'center', sesudah: 0 }) : par(f.perusahaan || '', { b: true, jc: 'center', sesudah: 0 });
@@ -180,6 +201,17 @@ var CetakUmum = {
     var judulBag = function (t) { return par(String(t).toUpperCase(), { b: true, sz: 19, sebelum: 160, sesudah: 60, simpan: true }); };
     var li = lebarP([28, 72]);
     var body = judulBag('Identitas') + tabel(li, m.identitas.map(function (r) { return '<w:tr>' + sel(par(r[0], { sz: 18, sesudah: 0 }), li[0]) + sel(par(': ' + r[1], { sz: 18, sesudah: 0 }), li[1]) + '</w:tr>'; }).join('')).replace(batas, '<w:tblBorders/>');
+    var lr = lebarP([45, 55]), ringkasX = judulBag(m.judulRingkasan || 'Ringkasan hasil') + tabel(lr, m.ringkasan.map(function (r) { return '<w:tr>' + sel(par(r[0], { sz: 17, sesudah: 0 }), lr[0]) + sel(par(String(r[1]), { sz: 17, sesudah: 0 }), lr[1]) + '</w:tr>'; }).join(''));
+    if (m.khusus) {
+      body += ringkasX;
+      m.khusus.forEach(function (t) {
+        var lk2 = lebarP(t.kolom.map(function (c) { return c[1]; }));
+        var kep2 = '<w:tr><w:trPr><w:tblHeader/></w:trPr>' + t.kolom.map(function (c, j) { return sel(par(c[0], { b: true, sz: 16, jc: 'center', sesudah: 0 }), lk2[j], { isi: 'E6E6E6', va: 'center' }); }).join('') + '</w:tr>';
+        var bar2 = t.baris.length ? t.baris.map(function (r) { return '<w:tr><w:trPr><w:cantSplit/></w:trPr>' + r.map(function (v, j) { return sel(par(v, { sz: 16, sesudah: 0, jc: j === 0 || t.kolom[j][1] <= 9 ? 'center' : null }), lk2[j]); }).join('') + '</w:tr>'; }).join('')
+          : '<w:tr>' + sel(par(t.kosong || 'Tidak ada data.', { sz: 17, jc: 'center', sesudah: 0 }), area, { span: t.kolom.length }) + '</w:tr>';
+        body += judulBag(t.judul) + tabel(lk2, bar2, kep2);
+      });
+    }
     m.bagian.forEach(function (b) {
       var ko = b.kolomOpsi, na = m.op.kolom_na !== 'TIDAK', bk = m.op.bukti !== 'TIDAK';
       var persen = [6].concat([0]).concat(ko ? ko.map(function () { return 8; }) : [18]).concat(na ? [6] : []).concat([22]).concat(bk ? [8] : []);
@@ -194,8 +226,7 @@ var CetakUmum = {
       }).join('');
       body += judulBag(b.judul) + tabel(lb, bar, kep);
     });
-    var lr = lebarP([45, 55]);
-    body += judulBag('Ringkasan hasil') + tabel(lr, m.ringkasan.map(function (r) { return '<w:tr>' + sel(par(r[0], { sz: 17, sesudah: 0 }), lr[0]) + sel(par(String(r[1]), { sz: 17, sesudah: 0 }), lr[1]) + '</w:tr>'; }).join(''));
+    if (!m.khusus) body += ringkasX;
     if (m.d.temuan.length) {
       var lt = lebarP([6, 52, 14, 14, 14]);
       body += judulBag('Temuan') + tabel(lt, m.d.temuan.map(function (t, i) { return '<w:tr><w:trPr><w:cantSplit/></w:trPr>' + [String(i + 1), t.uraian, LABEL.klasifikasi[t.klasifikasi] || t.klasifikasi, t.batas_waktu ? Formulir.tglPanjang(t.batas_waktu) : '', LABEL.temuan[t.status] || t.status].map(function (v, j) { return sel(par(v, { sz: 17, sesudah: 0, jc: j === 1 ? null : 'center' }), lt[j]); }).join('') + '</w:tr>'; }).join(''),
@@ -217,6 +248,12 @@ var CetakUmum = {
     }
     // pengesahan & QR di akhir
     var n = m.ttd.length, lw = lebarP(m.ttd.map(function () { return 100 / n; }));
+    if (m.f.tata_letak === 'KDK') {          // v2.5: tabel tanda tangan TF-101.00.01 (NAMA | JABATAN | TANDA TANGAN)
+      var lq = lebarP([25, 25, 25, 25]), bq = CetakUmum.ttdKdk(m);
+      body += par('Tanggal ' + bq.tanggal, { b: true, sz: 18, jc: 'right', sebelum: 200, simpan: true }) + tabel(lq, [['', 'NAMA', 'JABATAN', 'TANDA TANGAN']].concat(bq.baris).map(function (r, ri) {
+        return '<w:tr><w:trPr><w:cantSplit/><w:trHeight w:val="' + (ri ? 560 : 397) + '"/></w:trPr>' + r.map(function (v, j) { return sel(par(v, { sz: 18, jc: 'center', sesudah: 0, simpan: ri < bq.baris.length }), lq[j], { va: 'center' }); }).join('') + '</w:tr>';
+      }).join(''));
+    } else
     body += judulBag('Pengesahan') + tabel(lw, '<w:tr><w:trPr><w:cantSplit/></w:trPr>' + m.ttd.map(function (t, i) {
       return sel(par(t.label, { sz: 17, jc: 'center', sesudah: 0 }) + par(t.jabatan, { sz: 17, jc: 'center', sesudah: 900 }) + par([run(t.nama || '(..............................)', { b: true, u: true, sz: 18 })], { jc: 'center', sesudah: 0 }) + (t.tgl ? par(Formulir.tglPanjang(t.tgl), { sz: 15, jc: 'center', sesudah: 0 }) : ''), lw[i]);
     }).join('') + '</w:tr>');

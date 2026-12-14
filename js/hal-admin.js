@@ -431,7 +431,7 @@ var Pengaturan = {
   KELOMPOK: { UMUM: 'Umum & tampilan', STATUS: 'Status dokumen', TEMUAN: 'Temuan (batas waktu & register bersama)', KRU: 'Kru', INVENTARIS: 'Inventaris & peralatan', OPERASIONAL: 'Operasional & BBM (sinkron aplikasi operasional)', KEAMANAN: 'Keamanan login', LAINNYA: 'Lainnya' },
   JENIS: [['SERTIFIKAT_KAPAL', 'Sertifikat Kapal', '07.00 WIT'], ['DOKUMEN_KRU', 'Dokumen Kru (sertifikat, PKL, buku pelaut)', '07.15 WIT'], ['TEMUAN', 'Temuan & tindak lanjut', '07.30 WIT'],
     ['INVENTARIS', 'Inventaris & peralatan', 'Senin 07.45 WIT'], ['OPERASIONAL', 'Anomali konsumsi BBM', 'Setelah sinkron'],
-    ['REKAP_BULANAN', 'Rekap bulanan: sertifikat kapal & dokumen kru yang berakhir bulan depan', 'Tgl 28, 07.00 WIT']],
+    ['REKAP_BULANAN', 'Rekap bulanan: sertifikat kapal (format per wilayah) & dokumen kru yang berakhir bulan depan, dikirim terpisah', 'Tgl 28, 07.00 WIT']],
   tabs: function () { return Pengaturan.TAB.filter(function (t) { return t[0] !== 'sistem' || Sesi.superAdmin(); }); },
   field: function (r, boleh) {
     var t = { yatidak: 'saklar', angka: 'angka', json: 'panjang', email: 'teks', hp: 'teks' }[r.tipe] || 'teks';
@@ -495,7 +495,7 @@ Router.daftar('pengaturan', {
       var token = rah && rah.rows.filter(function (r) { return r.kunci === 'FONNTE_TOKEN'; })[0];
       ctx.el.innerHTML = kepala + '<form novalidate data-konfig>' +
         '<section class="kartu mb"><div class="kartu-kepala"><h3>' + ikon('bell') + 'Saklar & jadwal</h3><span class="redup kecil">Pengingat paling awal 30 hari: sekali di H-30, H-14, H-7; setiap hari bila sisa &lt; 7 hari atau sudah lewat. Rekap bulanan dikirim tiap tanggal 28</span></div><div class="kartu-isi">' +
-          Form.html(['NOTIF_EMAIL_AKTIF', 'NOTIF_WA_AKTIF', 'NOTIF_TAHAP', 'NOTIF_HARIAN_DI_BAWAH', 'NOTIF_TEMUAN_BELUM_TL_HARI', 'REKAP_BULANAN_AKTIF', 'REKAP_BULANAN_TANGGAL', 'REKAP_BULANAN_ISI'].map(fld).filter(Boolean), nilai) + '</div></section>' +
+          Form.html(['NOTIF_EMAIL_AKTIF', 'NOTIF_WA_AKTIF', 'NOTIF_TAHAP', 'NOTIF_HARIAN_DI_BAWAH', 'NOTIF_TEMUAN_BELUM_TL_HARI', 'REKAP_BULANAN_AKTIF', 'REKAP_BULANAN_TANGGAL', 'REKAP_BULANAN_ISI', 'WA_SERTIFIKAT_PEMBUKA', 'WA_SERTIFIKAT_PENUTUP'].map(fld).filter(Boolean), nilai) + '</div></section>' +
         '<section class="kartu mb"><div class="kartu-kepala"><h3>' + ikon('send') + 'Laporan otomatis per jenis</h3></div><div class="kartu-isi">' +
           '<div class="tabel-wadah m-polos"><table class="tb tb-padat kartu-m"><thead><tr><th>Jenis laporan</th><th>Jadwal</th><th class="tengah">Email</th><th class="tengah">WhatsApp</th><th>Penerima email</th><th>Nomor WhatsApp</th>' + (boleh ? '<th></th>' : '') + '</tr></thead><tbody>' +
           Pengaturan.JENIS.map(function (j) {

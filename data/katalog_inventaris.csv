@@ -78,6 +78,13 @@ INV-PLD,"Buku harian (log book) dek, mesin & radio/GMDSS",PUBLIKASI,set,TIDAK,,,
 INV-PSM,Manual Sistem Manajemen Keselamatan (SMS) perusahaan,PUBLIKASI,set,TIDAK,,,YA,IMO-ISM; PM 45/2012,,1,Manual SMS perusahaan (ISM Code).
 INV-PMG,Pedoman medis kapal (Ship's Medical Guide),PUBLIKASI,buku,TIDAK,,,TIDAK,MLC 2006 Reg. 4.1,,1,MLC 2006 Reg. 4.1.
 INV-PUU,UU 17/2008 Pelayaran & peraturan pelaksana terkait,PUBLIKASI,set,TIDAK,,,TIDAK,UU 17/2008,,1,Rujukan peraturan nasional.
+INV-PKP,Katalog Peta Laut Indonesia,PUBLIKASI,buku,TIDAK,,,TIDAK,SOLAS V/27,Edisi terbaru (Pushidrosal),,Daftar peta laut yang tersedia untuk memilih peta skala terbesar lintasan (SOLAS V/27). Disarankan.
+INV-PSP,Simbol dan Singkatan Peta Laut (Peta No. 1 / INT 1),PUBLIKASI,buku,TIDAK,,,TIDAK,SOLAS V/27,,,Rujukan simbol peta laut. Disarankan.
+INV-PPP,Rencana pelayaran lintasan (passage plan),PUBLIKASI,set,TIDAK,,,YA,SOLAS V/34; NR-403,"Disetujui Nakhoda, ditinjau bila ada perubahan BPI",1,Rencana pelayaran dari dermaga ke dermaga untuk setiap lintasan (SOLAS V/34; Prosedur Operasional Kapal NR-403).
+INV-PIT,ITU Manual for Use by the Maritime Mobile and Maritime Mobile-Satellite Services,PUBLIKASI,buku,TIDAK,,,TIDAK,ITU RR Appendix 16; SOLAS IV,Edisi terbaru,1,Dokumen wajib stasiun radio kapal (ITU Radio Regulations Appendix 16).
+INV-PL4,ITU List of Coast Stations and Special Service Stations (List IV),PUBLIKASI,buku,TIDAK,,,TIDAK,ITU RR Appendix 16,Edisi terbaru / versi elektronik,1,Daftar stasiun radio pantai (ITU Radio Regulations Appendix 16).
+INV-PL5,ITU List of Ship Stations and MMSI Assignments (List V),PUBLIKASI,buku,TIDAK,,,TIDAK,ITU RR Appendix 16,Edisi terbaru / versi elektronik,1,Daftar stasiun kapal & MMSI (ITU Radio Regulations Appendix 16).
+INV-PRP,Daftar Stasiun Radio Pantai (SROP) wilayah operasi,PUBLIKASI,set,TIDAK,,,TIDAK,UU 17/2008,Frekuensi & jam dinas SROP sepanjang lintasan,,Daftar SROP / Distrik Navigasi di sepanjang lintasan. Disarankan.
 INV-ME,Mesin induk,MESIN,unit,TIDAK,,,YA,,Jam kerja & overhaul di modul Perawatan,,
 INV-AE,Mesin bantu / generator,MESIN,unit,TIDAK,,,YA,,,,
 INV-EGN,Generator darurat,MESIN,unit,TIDAK,,,YA,SOLAS II-1/42-43,Dijalankan mingguan,1,Sumber tenaga darurat (SOLAS II-1/42).

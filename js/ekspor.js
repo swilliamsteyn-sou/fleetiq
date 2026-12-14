@@ -239,8 +239,13 @@ var Ekspor = {
     b.push('', '_Dikirim dari FLEETIQ · ' + teksPolos(tgl(hariIni())) + ' ' + jamWIT() + ' WIT_');
     return b.join('\n');
   },
+  /** dok.teksWA (opsional): teks jadi, atau fungsi → teks / Promise<teks> (mis. format rekap sertifikat per wilayah dari server). */
   wa: function (dok) {
-    var teks = this.teksWA(dok);
+    var self = this;
+    if (typeof dok.teksWA === 'function') return Promise.resolve(dok.teksWA()).then(function (t) { self.waTampil(t); }).catch(function (e) { Toast.galat(e); });
+    return this.waTampil(typeof dok.teksWA === 'string' ? dok.teksWA : this.teksWA(dok));
+  },
+  waTampil: function (teks) {
     var rec = Laci.buka({ judul: 'Teks WhatsApp', lebar: 'lebar', isi: '<p class="redup">Salin lalu tempel ke grup WhatsApp, atau buka langsung di WhatsApp.</p><textarea class="in" style="min-height:320px;font-family:ui-monospace,Menlo,monospace;font-size:12.5px" data-teks>' + esc(teks) + '</textarea>',
       kaki: '<a class="tbl" target="_blank" rel="noopener" href="https://wa.me/?text=' + encodeURIComponent(teks.slice(0, 3500)) + '">' + ikon('message-circle') + 'Buka WhatsApp</a><button class="tbl tbl-utama" data-aksi="salin">' + ikon('copy') + 'Salin teks</button>',
       aksi: { salin: function () { salin($('[data-teks]', rec.el).value).then(function () { Toast.ok('Teks disalin.'); }); } } });

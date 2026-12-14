@@ -1,6 +1,7 @@
 /* FLEETIQ — Laporan Inspeksi Kondisi Kapal pada formulir resmi:
- *   hal. 1      : Formulir Laporan Inspeksi Kondisi Kapal (TF-101.00.03)
- *   hal. 2–13   : Checklist Inspeksi Kondisi Kapal (TF-101.00.01) sebagai lampiran, ditutup tanda tangan, lalu QR verifikasi
+ *   hal. 1–12   : Checklist Inspeksi Kondisi Kapal (TF-101.00.01), ditutup "Tanggal" + tabel tanda tangan asli (NAMA | JABATAN | TANDA TANGAN)
+ *   (lampiran)  : hanya bila ada catatan yang tidak muat di formulir
+ *   hal. akhir  : Formulir Laporan Inspeksi Kondisi Kapal (TF-101.00.03) + QR verifikasi di samping Keterangan (v2.5: laporan di halaman terakhir)
  * Word: ./templat/laporan-kdk-tf101.docx (tata letak asli, placeholder). PDF: ./templat/laporan-kdk-tf101.pdf + .json (lihat form-pdf.js).
  * Penilaian formulir: kolom Baik / Kurang; jawaban K-1 / K-2 dicentang di Kurang dan kodenya ditulis di Keterangan (sesuai keterangan formulir). */
 'use strict';
@@ -110,16 +111,18 @@ var KdkDocx = {
     });
     // QR
     xml = xml.replace(/<w:r>(?:(?!<\/w:r>)[\s\S])*?\{\{qr\}\}<\/w:t><\/w:r>/, function () { return qr ? S._qrRun(860000) : ''; });
-    // lampiran: section baru ber-header "Halaman : Lampiran" hanya bila ada
-    var lamp = M.lampiranTeks(rkSisa);
-    xml = xml.replace(/<w:p>(?:(?!<w:p>)[\s\S])*?\{\{lampiran\}\}[\s\S]*?<\/w:p>/, function (para) {
+    // lampiran: section baru ber-header "Halaman : Lampiran" hanya bila ada, disisipkan sesudah checklist (sebelum laporan di halaman terakhir)
+    var lamp = M.lampiranTeks(rkSisa), ik = xml.indexOf('<w:sectPr'), spC = xml.slice(ik, xml.indexOf('</w:sectPr>', ik) + 11);   // sectPr pertama = section checklist
+    xml = xml.replace(/<w:p>(?:(?!<w:p>)[\s\S])*?\{\{lampiran\}\}[\s\S]*?<\/w:p>/, function () {
       if (!lamp) return '';
-      var k = xml.lastIndexOf('<w:sectPr'), sp = xml.slice(k, xml.indexOf('</w:sectPr>', k) + 11);
-      return '<w:p><w:pPr>' + sp + '</w:pPr></w:p>' + lamp.split('\n').map(function (l, i) {
+      return '<w:p><w:pPr>' + spC + '</w:pPr></w:p>' + lamp.split('\n').map(function (l, i) {
         return '<w:p><w:pPr><w:spacing w:before="0" w:after="0"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial"/>' + (i === 0 || /^[A-Z ]{8,}/.test(l) ? '<w:b/>' : '') + '<w:sz w:val="16"/></w:rPr><w:t xml:space="preserve">' + S._esc(l) + '</w:t></w:r></w:p>';
-      }).join('');
+      }).join('') + '<w:p data-fiq-lamp="1"/>';
     });
-    if (lamp) { var k2 = xml.lastIndexOf('<w:sectPr'); xml = xml.slice(0, k2) + xml.slice(k2).replace(/(<w:headerReference w:type="default" r:id=")[^"]+"/, '$1rIdLampH"').replace(/<w:pgNumType[^>]*\/>/, ''); }
+    if (lamp) {        // sectPr checklist asli kini menutup section lampiran: header "Halaman : Lampiran", tanpa ulang nomor halaman
+      var kl = xml.indexOf('<w:p data-fiq-lamp="1"/>'), k2 = xml.indexOf('<w:sectPr', kl), e2 = xml.indexOf('</w:sectPr>', k2) + 11;
+      xml = xml.slice(0, kl) + xml.slice(kl + 24, k2) + xml.slice(k2, e2).replace(/(<w:headerReference w:type="default" r:id=")[^"]+"/, '$1rIdLampH"').replace(/<w:pgNumType[^>]*\/>/, '') + xml.slice(e2);
+    }
     xml = xml.replace(/\{\{([a-z_]+)\}\}/g, function (m, k) { return k in M.nilai ? S._teks(M.nilai[k]) : ''; });
     return xml;
   },
@@ -172,18 +175,19 @@ var KdkDocx = {
       else if (nama in M.nilai) tulis(nama, M.nilai[nama], nama === 'verifikasi_teks' ? { w: 300, rata: 'kanan', uk: 7, geser: verUrl ? -72 : 0 } : nama === 'tanggal' ? { w: 150, h: 26, uk: 9 } : /^(l_|c_)/.test(nama) ? { w: 130, h: 22, uk: 9 } : { w: 230, uk: 10 });
     });
     if (verUrl && P.token.qr) { var q = F.satu(P.token, 'qr'); K[q.p].qr((q.x1 || q.x) - 66, q.y0 - 2, 66, verUrl); }
-    var lamp = M.lampiranTeks(rkSisa), akhir = P.pdf.hal.length - 1, buang = [akhir];
+    // halaman lampiran = halaman sebelum laporan (halaman terakhir); dibuang bila tidak ada lampiran
+    var lamp = M.lampiranTeks(rkSisa), laporan = P.pdf.hal.length - 1, akhir = laporan - 1, buang = [akhir], tambahan = [];
     if (lamp) {
-      buang = []; var ar = P.area[akhir], kv = K[akhir], y = ar[1] + 14, tambahan = [];
+      buang = []; var ar = P.area[akhir], kv = K[akhir], y = ar[1] + 14;
       lamp.split('\n').forEach(function (l, i) {
         var ind = /^ {3}/.test(l) ? 12 : 0;
         F.bungkus(l.trim(), ar[2] - ar[0] - 16 - ind, 7.5, !ind).forEach(function (b) {
-          if (y + 10 > ar[3] - 6) { kv = F.kanvas(P.pdf.hal[akhir].mb[3]); tambahan.push({ kanvas: kv, dasar: akhir }); y = ar[1] + 14; }
+          if (y + 10 > ar[3] - 6) { kv = F.kanvas(P.pdf.hal[akhir].mb[3]); tambahan.push({ kanvas: kv, dasar: akhir, sebelum: laporan }); y = ar[1] + 14; }
           kv.teks(ar[0] + 8 + ind, y, b, 7.5, { tebal: !ind }); y += 9.5;
         });
       });
     }
-    return F.logoJpeg(logo).then(function (lg) { return F.tulis(aset.pdf, P.pdf, K, lamp ? tambahan : [], lg, buang); });
+    return F.logoJpeg(logo).then(function (lg) { return F.tulis(aset.pdf, P.pdf, K, tambahan, lg, buang); });
   }
 };
 if (typeof module !== 'undefined') module.exports = KdkDocx;
