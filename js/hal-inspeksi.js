@@ -8,6 +8,12 @@ var KLAS_AWAL = { 'K-1': 'CRITICAL', 'K-2': 'MAJOR', 'Tidak Berfungsi': 'CRITICA
 
 var Inspeksi = {
   _tpl: {}, _st: {},
+  /** v2.4: jenis inspeksi dinamis dari boot (KDK, SPM, VOTE + jenis baru buatan Super Admin). singkat=true → label pendek. */
+  jenisNonGI: function (singkat) {
+    var daftar = (Sesi.boot && Sesi.boot.jenis_inspeksi) || [];
+    if (!daftar.length) return Object.keys(LABEL.jenis_inspeksi).filter(function (k) { return k !== 'GI'; }).map(function (k) { return [k, LABEL.jenis_inspeksi[k]]; });
+    return daftar.filter(function (j) { return j.kode !== 'GI' && j.aktif; }).map(function (j) { return [j.kode, singkat ? (j.singkatan || j.nama) : j.nama]; });
+  },
   jenisDari: function (id) { var m = /^INS-([A-Z]+)-/.exec(id || ''); return m ? m[1] : ''; },
   href: function (id) { return (Inspeksi.jenisDari(id) === 'GI' ? '#/general-inspection/' : '#/inspeksi/') + encodeURIComponent(id); },
   indeks: function () { try { return JSON.parse(localStorage.getItem('fiq_tpl') || '{}'); } catch (e) { return {}; } },
@@ -53,7 +59,7 @@ var Inspeksi = {
     var kapal = o.kapal_id || (Sesi.boot.kapal.length === 1 ? Sesi.boot.kapal[0].kapal_id : '');
     var rec = Laci.buka({ judul: jenis === 'GI' ? 'General Inspection baru' : 'Inspeksi baru',
       isi: '<form novalidate>' + Form.html([
-        { k: 'jenis', l: 'Jenis inspeksi', t: 'pilih', w: 1, o: opsiLabel('jenis_inspeksi'), def: jenis, nonaktif: !!o.jenis, atr: ' data-ubah="jenis"' },
+        { k: 'jenis', l: 'Jenis inspeksi', t: 'pilih', w: 1, o: jenis === 'GI' ? [['GI', LABEL.jenis_inspeksi.GI || 'General Inspection']] : Inspeksi.jenisNonGI(), def: jenis, nonaktif: !!o.jenis, atr: ' data-ubah="jenis"' },
         { k: 'kapal_id', l: 'Kapal', t: 'pilih', w: 1, o: opsiKapal(), def: kapal, atr: ' data-ubah="kapal"' },
         { k: 'tgl_mulai', l: 'Tanggal inspeksi', t: 'tanggal', w: 1, def: hariIni() },
         { k: 'lokasi', l: 'Lokasi', p: 'mis. Pelabuhan Hunimua' },
@@ -107,7 +113,8 @@ var Inspeksi = {
   /** Laporan inspeksi lengkap (laporan.data jenis=inspeksi) → dokumen ekspor ber-QR. */
   dokLaporan: function (id) {
     return Q('inspeksi.laporan', { id: id }).then(function (r) {
-      var d = r.data, x = d.inspeksi, k = d.kapal, per = kelompokkan(d.items, 'b'), urutB = [];
+      var d = r.data; d.items = (d.items || []).filter(function (i) { return !i.tb; });   // butir kelas pelayanan lain tidak dicetak
+      var x = d.inspeksi, k = d.kapal, per = kelompokkan(d.items, 'b'), urutB = [];
       d.items.forEach(function (i) { if (urutB.indexOf(i.b) < 0) urutB.push(i.b); });
       var jwb = function (i) { return [i.a, i.v, i.tx].filter(Boolean).join(' · ') || (i.c === 'NA' ? 'N/A' : i.c === 'NV' ? 'N/V' : ''); };
       var verUrl = d.verifikasi ? (/^https?:/.test(d.verifikasi.url) ? d.verifikasi.url : location.href.split('#')[0].replace(/[^/]*$/, '') + d.verifikasi.url.replace(/^\/+/, '')) : '';
@@ -201,19 +208,20 @@ var HalIns = {
     return Q('inspeksi.list', payload).then(function (d) {
       if (ctx.basi()) return;
       var q = ctx.q, rows = d.rows, saya = Sesi.me.user_id;
-      if (!gi) ['KDK', 'SPM', 'VOTE'].forEach(function (j) { Inspeksi.siapkanTemplat(j); });
+      if (!gi) Inspeksi.jenisNonGI().forEach(function (j) { Inspeksi.siapkanTemplat(j[0]); });
       var kpi = function (v, label, kls, n) { return '<a href="#" class="kartu kpi ' + kls + (q.f === v ? ' aktif-kpi' : '') + '" data-aksi="kpi" data-v="' + v + '"><b>' + n + '</b><span>' + label + '</span></a>'; };
       var skor = rows.filter(function (r) { return r.skor_kepatuhan !== '' && r.skor_kepatuhan != null && (r.status === 'DISETUJUI' || r.status === 'ARSIP'); });
       var rata = skor.length ? Math.round(skor.reduce(function (n, r) { return n + Number(r.skor_kepatuhan); }, 0) / skor.length) : null;
-      ctx.el.innerHTML = '<div class="kepala-hal"><div><h1>' + (gi ? 'General Inspection' : 'Inspeksi') + '</h1><p>' + (gi ? 'Inspeksi umum dengan template yang dikelola sendiri dan temuan bebas; temuannya masuk ke Defect List terpadu.' : 'Inspeksi Kondisi Kapal, Pemeriksaan SPM, dan VOTE. Dapat diisi di HP, termasuk saat sinyal hilang.') + '</p></div><div class="baris bungkus">' +
-        (gi && Sesi.boleh('PENGATURAN', 'ubah') ? '<button class="tbl" data-aksi="template">' + ikon('list-checks') + 'Kelola template GI</button>' : '') +
+      ctx.el.innerHTML = '<div class="kepala-hal"><div><h1>' + (gi ? 'General Inspection' : 'Inspeksi') + '</h1><p>' + (gi ? 'Inspeksi umum dengan template yang dikelola sendiri dan temuan bebas; temuannya masuk ke Defect List terpadu.' : esc(Inspeksi.jenisNonGI().map(function (j) { return j[1]; }).join(', ')) + '. Dapat diisi di HP, termasuk saat sinyal hilang.') + '</p></div><div class="baris bungkus">' +
+        (gi && Sesi.boleh('PENGATURAN', 'ubah') && !Sesi.superAdmin() ? '<button class="tbl" data-aksi="template">' + ikon('list-checks') + 'Kelola template GI</button>' : '') +
+        (Sesi.superAdmin() ? '<a class="tbl" href="#/formulir' + (gi ? '/GI' : '') + '">' + ikon('layout-template') + 'Template formulir</a>' : '') +
         '<button class="tbl" data-aksi="ekspor">' + ikon('download') + 'Ekspor</button>' +
         (d.boleh.tambah ? '<button class="tbl tbl-utama" data-aksi="baru">' + ikon('plus') + (gi ? 'General Inspection Baru' : 'Inspeksi Baru') + '</button>' : '') + '</div></div>' +
         '<div data-banner-draf></div>' +
         '<div class="grid g4 kpi-grid mb">' + kpi('draf', 'Draft', '', hitung(rows, function (r) { return r.status === 'DRAFT'; })) + kpi('tunggu', 'Menunggu persetujuan', 'syarat', hitung(rows, function (r) { return r.status === 'DIAJUKAN' || r.status === 'DIKETAHUI'; })) +
           kpi('setuju', 'Disetujui', 'laik', hitung(rows, function (r) { return r.status === 'DISETUJUI' || r.status === 'ARSIP'; })) + '<div class="kartu kpi"><b>' + (rata == null ? '–' : rata + '%') + '</b><span>Rata-rata skor</span></div></div>' +
         '<div class="kartu filter-bar mb">' + (Sesi.boot.kapal.length > 1 ? pilihFilter('kapal_id', 'Kapal', opsiKapal(), q.kapal_id) : '') +
-          (gi ? '' : pilihFilter('jenis', 'Jenis', [['KDK', 'Kondisi Kapal'], ['SPM', 'SPM'], ['VOTE', 'VOTE']], q.jenis)) +
+          (gi ? '' : pilihFilter('jenis', 'Jenis', Inspeksi.jenisNonGI(true), q.jenis)) +
           pilihFilter('status', 'Status', opsiLabel('inspeksi').filter(function (x) { return x[0] !== 'BATAL'; }), q.status) +
           '<div class="fld"><label>Dari</label><input class="in" type="date" name="dari" value="' + esc(q.dari || '') + '" data-ubah="saring"></div><div class="fld"><label>Sampai</label><input class="in" type="date" name="sampai" value="' + esc(q.sampai || '') + '" data-ubah="saring"></div>' +
           cariFilter(q.q, 'Cari nomor / lokasi / pelaksana') + '<button class="tbl tbl-kecil" data-aksi="segarkan">' + ikon('refresh-cw', 'ik-s') + 'Segarkan</button></div>' +
@@ -285,11 +293,14 @@ var HalIns = {
       Object.keys(d.jawaban || {}).forEach(function (b) { (d.jawaban[b] || []).forEach(function (o) { S.jw[o.k] = o; }); });
       if (lokal && lokal.bag) Object.keys(lokal.bag).forEach(function (b) { var x = lokal.bag[b]; if (!x.kotor) return; S.kotor[b] = 1; S.ver[b] = 1; (x.j || []).forEach(function (o) { S.jw[o.k] = o; }); });
     }
+    S.berkas = Object.assign(S.berkas || {}, d.berkas || {});            // v2.4: nama & jenis lampiran (ikon chip)
     S.d = d; S.t = t; S.it = {}; S.perB = {}; S.urutB = []; S.impor = /^\[IMPOR\]/.test((d.inspeksi || {}).catatan_umum || '');
-    t.item.forEach(function (i) { S.it[i.k] = i; (S.perB[i.b] = S.perB[i.b] || []).push(i); });
+    // jenis pelayanan kapal (snapshot saat inspeksi dibuat): butir khusus kelas lain (mis. ekspres pada kapal reguler) tidak ditampilkan
+    var lyIns = (d.inspeksi || {}).layanan || '', berlaku = function (i) { return !i.ly || !lyIns || lyIns === 'REGULER_EKSPRES' || i.ly === lyIns; };
+    t.item.forEach(function (i) { if (!berlaku(i)) return; S.it[i.k] = i; (S.perB[i.b] = S.perB[i.b] || []).push(i); });
     if (!S.baru) Object.keys(S.perB).forEach(function (b) { if (S.kotor[b]) return; S.perB[b].forEach(function (i) { delete S.jw[i.k]; }); (d.jawaban[b] || []).forEach(function (o) { S.jw[o.k] = o; }); });
     S.baru = false;
-    S.namaB = {}; t.bagian.forEach(function (b) { S.namaB[b.k] = b.n; S.urutB.push(b.k); });
+    S.namaB = {}; t.bagian.forEach(function (b) { S.namaB[b.k] = b.n; if (S.perB[b.k]) S.urutB.push(b.k); });
     if (!S.aktif || (!S.perB[S.aktif] && S.aktif !== '__temuan' && S.aktif !== '__catatan')) S.aktif = S.urutB[0] || '__temuan';
     return S;
   },
@@ -376,17 +387,58 @@ var HalIns = {
     var kepala = '<div class="baris-antara bungkus mb"><div><h2 class="serif" style="margin:0;font-size:21px">' + esc(S.namaB[b] || b) + '</h2><div class="redup kecil">' + h.n + ' dari ' + h.tot + ' item terjawab' + (h.nok ? ' · <b style="color:var(--brick)">' + h.nok + ' tidak memenuhi</b>' : '') + '</div></div>' +
       '<div class="baris bungkus">' + (!S.ro && h.n < h.tot ? '<button class="tbl tbl-kecil" data-aksi="lompat">' + ikon('arrow-right', 'ik-s') + 'Ke yang belum</button>' : '') +
       (!S.ro && h.n < h.tot && items.some(function (i) { return DINILAI[i.t]; }) ? '<button class="tbl tbl-kecil tbl-hantu" data-aksi="semuaOk" title="Tandai item yang belum dijawab sebagai memenuhi">' + ikon('check', 'ik-s') + 'Sisanya memenuhi</button>' : '') +
-      '<div class="segmen"><button data-aksi="mode" data-v="daftar" class="' + (S.mode === 'daftar' ? 'aktif' : '') + '">' + ikon('list-todo', 'ik-s') + 'Daftar</button><button data-aksi="mode" data-v="fokus" class="' + (S.mode === 'fokus' ? 'aktif' : '') + '">' + ikon('circle-dot', 'ik-s') + 'Fokus</button></div></div></div>';
+      '<div class="segmen"><button data-aksi="mode" data-v="daftar" class="' + (S.mode === 'daftar' ? 'aktif' : '') + '">' + ikon('list-todo', 'ik-s') + 'Daftar</button><button data-aksi="mode" data-v="fokus" class="' + (S.mode === 'fokus' ? 'aktif' : '') + '">' + ikon('circle-dot', 'ik-s') + 'Fokus</button>' +
+      '<button data-aksi="mode" data-v="formulir" class="' + (S.mode === 'formulir' ? 'aktif' : '') + '" title="Isian dengan susunan kolom seperti formulir kertas aslinya">' + ikon('table', 'ik-s') + 'Formulir</button></div></div></div>';
     if (S.mode === 'fokus') {
       var nyata = items.filter(function (i) { return i.t !== 'HEADER'; }), fi = Math.max(0, Math.min(S.fi[b] || 0, nyata.length - 1)); S.fi[b] = fi;
       var it = nyata[fi];
       if (!it) { el.innerHTML = kepala + '<div class="kartu">' + Kosong.html('list-checks', 'Bagian kosong', '') + '</div>'; return; }
       var induk = HalIns.judulInduk(S, it);
       el.innerHTML = kepala + '<div class="fokus-info"><span>' + esc(induk) + '</span><span>Item ' + (fi + 1) + ' / ' + nyata.length + '</span></div><div data-item-wadah>' + HalIns.itemHtml(S, it) + '</div>';
+    } else if (S.mode === 'formulir') {
+      el.innerHTML = kepala + '<div class="fm-tabel">' + HalIns.formulirKepala(S) + items.map(function (i) { return HalIns.itemHtml(S, i); }).join('') + '</div>';
     } else {
       el.innerHTML = kepala + items.map(function (i) { return HalIns.itemHtml(S, i); }).join('');
     }
   },
+  /* ---------- mode Formulir: susunan kolom seperti formulir kertas (No · Uraian · ☐ pilihan · Keterangan/Note) ---------- */
+  _kdkKurang: function (S, it) { return S.d.inspeksi.jenis_inspeksi === 'KDK' && Inspeksi.opsi(it).join('|').toUpperCase().replace(/\s/g, '') === 'BAIK|K-1|K-2'; },
+  formulirKepala: function (S) {
+    var jn = S.d.inspeksi.jenis_inspeksi, ket = jn === 'VOTE' ? 'Note' : jn === 'KDK' ? 'Keterangan' : 'Keterangan / catatan';
+    var nilai = jn === 'KDK' ? '<span class="fm-2"><span>Baik</span><span>Kurang</span></span>' : 'Penilaian / isian';
+    return '<div class="fm-baris fm-judul"><div class="fm-no">No.</div><div class="fm-ur">Uraian</div><div class="fm-nil">' + nilai + '</div><div class="fm-ket">' + ket + '</div></div>';
+  },
+  formulirBaris: function (S, it) {
+    var k = esc(it.k);
+    if (it.t === 'HEADER') return '<div class="fm-baris fm-h" data-item="' + k + '"><div class="fm-no">' + esc(it.no || '') + '</div><div class="fm-ur">' + esc(it.u) + '</div></div>';
+    var j = S.jw[it.k] || {}, c = Inspeksi.nilai(it, j), ro = S.ro, opsi = Inspeksi.opsi(it), galat = S.galat[it.k], mati = ro ? ' disabled' : '';
+    var kotak = function (o, label) {
+      var pilih = j.a === o && j.c !== 'NA' && j.c !== 'NV';
+      return '<button type="button" class="fm-kotak' + (pilih ? ' pilih' : '') + '" data-aksi="pilih" data-k="' + k + '" data-v="' + esc(o) + '"' + mati + ' aria-pressed="' + pilih + '"><i>' + (pilih ? ikon('check', 'ik-s') : '') + '</i>' + esc(label == null ? o : label) + '</button>';
+    };
+    var nil;
+    if (HalIns._kdkKurang(S, it)) nil = '<span class="fm-2"><span>' + kotak('Baik', '') + '</span><span>' + kotak('K-1') + kotak('K-2') + '</span></span>';
+    else if (DINILAI[it.t] || (it.t === 'PILIHAN' && opsi.length)) {
+      nil = opsi.map(function (o) { return kotak(o); }).join('');
+      if (j.a && /:\s*$/.test(j.a)) nil += '<input class="in fm-in" data-ketik="isi" data-k="' + k + '" data-f="t" value="' + esc(j.t || '') + '"' + mati + ' placeholder="' + esc(j.a) + '">';
+    } else {
+      var tipe = it.t === 'ANGKA' ? 'number' : it.t === 'TANGGAL' ? 'date' : 'text';
+      nil = '<span class="fm-titik">:</span><input class="in fm-in" type="' + tipe + '"' + (tipe === 'number' ? ' step="any" inputmode="decimal"' : '') + ' data-ketik="isi" data-k="' + k + '" data-f="' + (it.t === 'TEKS' ? 't' : 'v') + '" value="' + esc(it.t === 'TEKS' ? j.t || '' : j.v || '') + '"' + mati + '>';
+    }
+    var na = '<button type="button" class="fm-kotak fm-na' + (j.c === 'NA' ? ' pilih' : '') + '" data-aksi="pilih" data-k="' + k + '" data-c="NA" title="Tidak berlaku"' + mati + '><i>' + (j.c === 'NA' ? ikon('check', 'ik-s') : '') + '</i>N/A</button>';
+    var ket = '<input class="in fm-in" data-ketik="isi" data-k="' + k + '" data-f="n" value="' + esc(j.n || '') + '"' + mati + ' placeholder="' + (c === 'NA' ? 'Keterangan N/A (opsional)' : '') + '" aria-label="Keterangan">';
+    var bk = HalIns.buktiHtml(S, it, j, ro, c);
+    var h = '<div class="fm-baris' + (c === 'NOK' ? ' nok' : Inspeksi.dijawab(it, j) ? ' dijawab' : '') + (galat ? ' salah' : '') + '" data-item="' + k + '"><div class="fm-no">' + esc(it.no || '') + '</div><div class="fm-ur">' + esc(it.u) + '</div><div class="fm-nil">' + nil + '</div><div class="fm-ket">' + na + ket + bk + '</div>';
+    var ekstra = '';
+    if (c === 'NOK' && !ro) {
+      var kl = j.kl || KLAS_AWAL[j.a] || 'MAJOR';
+      ekstra += '<div class="klas-pilih">' + ['CRITICAL', 'MAJOR', 'MINOR', 'OBSERVATION'].map(function (x) { return '<button type="button" class="' + (kl === x ? 'pilih' : '') + '" data-aksi="klas" data-k="' + k + '" data-v="' + x + '">' + LABEL.klasifikasi[x] + '</button>'; }).join('') + '</div>' +
+        '<input class="in fm-in" data-ketik="isi" data-k="' + k + '" data-f="u" value="' + esc(j.u || '') + '" placeholder="Uraian temuan (opsional)">';
+    }
+    if (ekstra || galat) h += '<div class="fm-ekstra">' + ekstra + (galat ? '<span class="galat-item">' + esc(galat) + '</span>' : '') + '</div>';
+    return h + '</div>';
+  },
+
   judulInduk: function (S, it) {
     var p = it.ind && S.it[it.ind]; if (p) return p.u;
     var items = S.perB[it.b] || [], idx = items.indexOf(it);
@@ -394,6 +446,7 @@ var HalIns = {
     return S.namaB[it.b] || '';
   },
   itemHtml: function (S, it) {
+    if (S.mode === 'formulir') return HalIns.formulirBaris(S, it);
     if (it.t === 'HEADER') return '<div class="item header-item" data-item="' + esc(it.k) + '"><h4>' + (it.no ? esc(it.no) + ' ' : '') + esc(it.u) + '</h4></div>';
     var j = S.jw[it.k] || {}, c = Inspeksi.nilai(it, j), ro = S.ro, k = esc(it.k), galat = S.galat[it.k];
     var h = '<div class="kartu item' + (c === 'NOK' ? ' nok' : Inspeksi.dijawab(it, j) ? ' dijawab' : '') + (galat ? ' salah' : '') + '" data-item="' + k + '">' +
@@ -412,7 +465,7 @@ var HalIns = {
       h += '<div class="jawab">' + (teks ? '<b>' + esc(teks) + '</b>' : '<span class="redup">' + (S.impor ? 'Tidak ada temuan di rekap' : 'Belum dijawab') + '</span>') + (c === 'NOK' ? ' ' + klas(j.kl) : c === 'OK' ? ' <span class="pil p-laik">Memenuhi</span>' : '') + '</div>';
       if (j.u) h += '<div class="kecil mt-s" style="white-space:pre-line"><b>Temuan:</b> ' + esc(j.u) + '</div>';
       if (j.n) h += '<div class="kecil mt-s redup">Catatan: ' + esc(j.n) + '</div>';
-      if (j.f && j.f.length) h += '<div class="foto-item">' + j.f.map(function (f, n) { return '<a href="#" class="bk" data-lihat-berkas="' + esc(f) + '">' + ikon('image', 'ik-s') + 'Bukti ' + (n + 1) + '</a>'; }).join('') + '</div>';
+      if (j.f && j.f.length) h += HalIns.buktiHtml(S, it, j, true);
       return h + '</div>';
     }
     if (DINILAI[it.t] || (it.t === 'PILIHAN' && opsi.length)) {
@@ -435,14 +488,27 @@ var HalIns = {
       h += '<div class="draf-temuan"><div class="baris-antara bungkus"><b class="kecil">' + ikon('triangle-alert', 'ik-s') + ' Draf temuan otomatis</b><div class="klas-pilih">' +
         ['CRITICAL', 'MAJOR', 'MINOR', 'OBSERVATION'].map(function (x) { return '<button type="button" class="' + (kl === x ? 'pilih' : '') + '" data-aksi="klas" data-k="' + k + '" data-v="' + x + '">' + LABEL.klasifikasi[x] + '</button>'; }).join('') + '</div></div>' +
         '<textarea class="in mt-s" rows="2" data-ketik="isi" data-k="' + k + '" data-f="u" placeholder="Uraian temuan (bila kosong: &quot;Tidak memenuhi: ' + esc(it.u.slice(0, 60)) + '&quot;)">' + esc(j.u || '') + '</textarea>' +
-        '<div class="foto-item">' + (j.f || []).map(function (f, n) { return '<span class="bk">' + ikon('image', 'ik-s') + '<a href="#" data-lihat-berkas="' + esc(f) + '">Bukti ' + (n + 1) + '</a><button type="button" class="tbl tbl-hantu tbl-kecil tbl-ikon" data-aksi="hapusFoto" data-k="' + k + '" data-f="' + esc(f) + '" aria-label="Hapus foto">' + ikon('x', 'ik-s') + '</button></span>'; }).join('') +
-        '<label class="tbl tbl-kecil' + (it.wf && !(j.f || []).length ? ' tbl-utama' : '') + '">' + ikon('camera', 'ik-s') + (it.wf ? 'Foto/video (wajib)' : 'Foto / video') + '<input type="file" accept="image/*,video/*" hidden data-ubah="foto" data-k="' + k + '"></label></div></div>';
+        '</div>';
     }
+    h += HalIns.buktiHtml(S, it, j, false, c);
     var tampilCatatan = c === 'NA' || c === 'NV' || j.n || S.catatanBuka[it.k];
-    h += tampilCatatan ? '<div class="catatan-item fld"><label class="kecil">' + (c === 'NA' ? 'Alasan tidak berlaku <span class="wajib">*</span>' : 'Catatan') + '</label><textarea class="in" data-ketik="isi" data-k="' + k + '" data-f="n" placeholder="' + (c === 'NA' ? 'Mengapa item ini tidak berlaku untuk kapal ini?' : 'Catatan tambahan') + '">' + esc(j.n || '') + '</textarea></div>'
+    h += tampilCatatan ? '<div class="catatan-item fld"><label class="kecil">' + (c === 'NA' ? 'Keterangan N/A <span class="redup">(opsional)</span>' : 'Catatan') + '</label><textarea class="in" data-ketik="isi" data-k="' + k + '" data-f="n" placeholder="' + (c === 'NA' ? 'mis. Item tidak ada di kapal ini' : 'Catatan tambahan') + '">' + esc(j.n || '') + '</textarea></div>'
       : '<button type="button" class="tautan-kecil mt-s" data-aksi="bukaCatatan" data-k="' + k + '">' + ikon('plus', 'ik-s') + 'Catatan</button>';
     h += '<div class="galat-item">' + esc(galat || '') + '</div></div>';
     return h;
+  },
+  /** v2.4: lampiran / evidence per item (foto, video, dokumen) — tersedia di semua item, apa pun jawabannya. */
+  buktiHtml: function (S, it, j, ro, c) {
+    var f = j.f || [], k = esc(it.k), meta = S.berkas || {}, wajib = it.wf && c === 'NOK' && !f.length;
+    var chip = function (id, n) {
+      var m = meta[id] || {}, nama = m.n || ('Bukti ' + (n + 1));
+      return '<span class="bk">' + ikon(Berkas.ikonMime(m.m), 'ik-s') + '<a href="#" data-lihat-berkas="' + esc(id) + '" class="potong" title="' + esc(nama) + '">' + esc(nama) + '</a>' +
+        (ro ? '' : '<button type="button" class="tbl tbl-hantu tbl-kecil tbl-ikon" data-aksi="hapusFoto" data-k="' + k + '" data-f="' + esc(id) + '" aria-label="Hapus lampiran">' + ikon('x', 'ik-s') + '</button>') + '</span>';
+    };
+    if (ro) return f.length ? '<div class="bukti-item">' + ikon('paperclip', 'ik-s') + '<div class="foto-item">' + f.map(chip).join('') + '</div></div>' : '';
+    return '<div class="bukti-item' + (wajib ? ' wajib' : '') + '">' + (f.length ? '<div class="foto-item">' + f.map(chip).join('') + '</div>' : '') +
+      '<label class="tbl tbl-kecil' + (wajib ? ' tbl-utama' : ' tbl-hantu') + '" title="Foto, video, PDF, Word, atau Excel">' + ikon('paperclip', 'ik-s') + '<span>' + (wajib ? 'Lampiran (wajib)' : f.length ? 'Tambah lampiran' : 'Lampiran') + '</span>' +
+      '<input type="file" accept="' + Berkas.ACCEPT_BUKTI + '" multiple hidden data-ubah="foto" data-k="' + k + '"></label></div>';
   },
   gambarItem: function (S, k) {
     var el = S.ctx.el.querySelector('[data-item="' + k.replace(/"/g, '\\"') + '"]'); if (!el) return;
@@ -567,13 +633,20 @@ var HalIns = {
     A.isi = function (el) { var p = {}; p[el.getAttribute('data-f')] = el.value; ubah(el.getAttribute('data-k'), p, false); };
     A.bukaCatatan = function (el) { var k = el.getAttribute('data-k'); S.catatanBuka[k] = 1; HalIns.gambarItem(S, k); var t = ctx.el.querySelector('[data-item="' + k + '"] textarea[data-f="n"]'); if (t) t.focus(); };
     A.foto = function (el) {
-      var k = el.getAttribute('data-k'), file = el.files && el.files[0]; if (!file) return;
-      if (navigator.onLine === false) { Toast.awas('Foto/video memerlukan koneksi. Jawaban tetap tersimpan di perangkat; tambahkan bukti saat sinyal kembali.'); return; }
-      var lbl = el.closest('label'); lbl.classList.add('sibuk');
-      if (Berkas.apakahVideo(file)) Toast.info('Mengunggah video… tetap di halaman ini sampai selesai.');
-      Berkas.unggah(file, 'INSPEKSI', x.kapal_id, function (pr) { lbl.setAttribute('title', pr + '%'); var t = lbl.querySelector('.ik'); if (t && t.nextSibling) t.nextSibling.textContent = 'Video ' + pr + '%'; })
-        .then(function (r) { ubah(k, { f: (S.jw[k].f || []).concat([r.berkas_id]) }); Toast.ok(Berkas.apakahVideo(file) ? 'Video terunggah.' : 'Foto terunggah.'); })
-        .catch(function (er) { lbl.classList.remove('sibuk'); Toast.galat(er); });
+      var k = el.getAttribute('data-k'), files = Array.prototype.slice.call(el.files || []); if (!files.length) return;
+      if (navigator.onLine === false) { Toast.awas('Lampiran memerlukan koneksi. Jawaban tetap tersimpan di perangkat; tambahkan lampiran saat sinyal kembali.'); return; }
+      var sisa = 20 - ((S.jw[k] || {}).f || []).length; if (files.length > sisa) { Toast.awas('Maksimal 20 lampiran per item.'); files = files.slice(0, Math.max(0, sisa)); }
+      var lbl = el.closest('label'), teks = lbl.querySelector('span'); lbl.classList.add('sibuk');
+      if (files.some(function (f) { return Berkas.apakahVideo(f); })) Toast.info('Mengunggah video… tetap di halaman ini sampai selesai.');
+      var ok = 0;
+      files.reduce(function (pr, file, i) {
+        return pr.then(function () {
+          if (teks) teks.textContent = 'Mengunggah ' + (i + 1) + '/' + files.length + '…';
+          return Berkas.unggah(file, 'INSPEKSI', x.kapal_id, function (p) { if (teks) teks.textContent = (Berkas.apakahVideo(file) ? 'Video ' : 'Berkas ') + p + '%'; })
+            .then(function (r) { ok++; S.berkas = S.berkas || {}; S.berkas[r.berkas_id] = { n: r.nama_file || file.name, m: r.mime || file.type }; ubah(k, { f: ((S.jw[k] || {}).f || []).concat([r.berkas_id]) }); },
+              function (er) { Toast.galat(er); });
+        });
+      }, Promise.resolve()).then(function () { if (ok) Toast.ok(ok + ' lampiran terunggah.'); var l2 = S.ctx.el.querySelector('[data-item="' + k + '"] .bukti-item label'); if (l2) l2.classList.remove('sibuk'); });
     };
     A.hapusFoto = function (el) { var k = el.getAttribute('data-k'), f = el.getAttribute('data-f'); ubah(k, { f: (S.jw[k].f || []).filter(function (z) { return z !== f; }) }); };
     A.simpanCatatan = function (el) {
@@ -646,9 +719,9 @@ var HalIns = {
     A.kembalikan = function (btn) { Laci.konfirmasi({ judul: 'Kembalikan ke pelaksana?', pesan: 'Inspeksi kembali menjadi Draft agar diperbaiki. Temuan terbuka kembali menjadi draf.', alasan: true, alasanWajib: true, ya: 'Kembalikan' }).then(function (a) { if (a) alur('KEMBALIKAN', { alasan: a }, 'Inspeksi dikembalikan ke pelaksana.', btn).catch(Toast.galat.bind(Toast)); }); };
     A.lainnya = function (el) { menuTarik(el, [{ t: 'Batalkan inspeksi', ikon: 'trash-2', bahaya: true, fn: function () { Laci.konfirmasi({ judul: 'Batalkan inspeksi?', pesan: 'Inspeksi Draft ini dibatalkan beserta draf temuannya. Tindakan tercatat di audit.', bahaya: true, ya: 'Batalkan' }).then(function (ok) { if (ok) alur('BATAL', {}, 'Inspeksi dibatalkan.').catch(Toast.galat.bind(Toast)); }); } }]); };
     A.laporan = function (el) {
-      // inspeksi SPM template 2027.1: tersedia ekspor ke formulir resmi NR-301.00.02 (tata letak asli, terisi otomatis)
-      var spm = typeof SpmDocx !== 'undefined' && SpmDocx.cocok(x) ? [{ t: 'Formulir SPM NR-301.00.02 (.docx)', ikon: 'file-text', fn: function () { S.kirim().then(function () { return SpmDocx.ekspor(id); }).catch(Toast.galat.bind(Toast)); } }] : [];
-      Ekspor.menu(el, function () { return S.kirim().then(function () { return Inspeksi.dokLaporan(id); }); }, { modul: 'INSPEKSI', ref: id, tambahan: spm });
+      // SPM / KDK / VOTE: formulir resmi aslinya (tata letak identik, terisi otomatis); jenis lain: formulir umum dari editor formulir
+      var kirim = function () { return S.kirim(); }, resmi = window.FormulirResmi ? FormulirResmi.menu(x, id, kirim) : [];
+      Ekspor.menu(el, function () { return S.kirim().then(function () { return Inspeksi.dokLaporan(id); }); }, { modul: 'INSPEKSI', ref: id, tambahan: resmi.length ? resmi : (window.CetakUmum ? CetakUmum.menu(x, id, kirim) : []) });
     };
     // kirim sebelum meninggalkan halaman / menutup tab
     if (!HalIns._pasangPergi) {

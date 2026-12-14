@@ -7,7 +7,8 @@ var MENU_DEF = [
   { id: 'inventaris', l: 'Inventaris', i: 'package', g: 2 }, { id: 'perawatan', l: 'Perawatan & Perbaikan', i: 'wrench', g: 2 }, { id: 'docking', l: 'Docking', i: 'anchor', g: 2 },
   { id: 'operasional', l: 'Operasional & BBM', i: 'fuel', g: 2 },
   { id: 'laporan', l: 'Laporan', i: 'chart-column', g: 3 }, { id: 'notifikasi', l: 'Notifikasi', i: 'bell', g: 3 }, { id: 'master', l: 'Master Data', i: 'database', g: 3 }, { id: 'regulasi', l: 'Regulasi', i: 'book-open', g: 3 },
-  { id: 'pengguna', l: 'Pengguna', i: 'user-cog', g: 3 }, { id: 'audit', l: 'Audit Log', i: 'history', g: 3 }, { id: 'pengaturan', l: 'Pengaturan', i: 'settings', g: 3 }
+  { id: 'pengguna', l: 'Pengguna', i: 'user-cog', g: 3 }, { id: 'audit', l: 'Audit Log', i: 'history', g: 3 }, { id: 'pengaturan', l: 'Pengaturan', i: 'settings', g: 3 },
+  { id: 'formulir', l: 'Template Formulir', i: 'layout-template', g: 3 }
 ];
 var MENU_PETA = {}; MENU_DEF.forEach(function (m) { MENU_PETA[m.id] = m; });
 
@@ -332,9 +333,35 @@ function mulaiAplikasi() {
   var daftar = [];
   Sesi.boot.menu.slice(0, 5).forEach(function (id) { var d = Hal[id]; if (d && d.muat && d.prefetch !== false) try { daftar = daftar.concat(d.muat({}, [])); } catch (e) { } });
   setTimeout(function () { Data.prefetch(daftar.slice(0, 8)); }, 1500);
-  Notif.mulai();
+  Notif.mulai(); Profil.mulai();
   if (window.Inspeksi_sinkron) setTimeout(window.Inspeksi_sinkron, 3000);
 }
+
+/* ======================= v2.4: profil tersinkron antarperangkat =======================
+ * Masalah v2.3: foto profil yang diganti di HP tidak muncul di laptop. Laptop memakai salinan data boot di sessionStorage
+ * (F5 tidak mengambil ulang tampilan header) dan tab yang terbuka tidak pernah mengecek perubahan profil.
+ * Sekarang: setiap kali tab kembali aktif dan tiap 5 menit, sidik profil (auth.profilVersi, sangat ringan) dibandingkan;
+ * bila berbeda, data boot diambil ulang dan foto/nama/warna di header langsung diperbarui. */
+var Profil = {
+  t: null, terakhir: 0,
+  mulai: function () {
+    var self = this;
+    if (!this._pasang) { this._pasang = true; document.addEventListener('visibilitychange', function () { if (!document.hidden) self.cek(); }); window.addEventListener('focus', function () { self.cek(); }); }
+    clearInterval(this.t); this.t = setInterval(function () { if (!document.hidden) self.cek(true); }, 300000);
+  },
+  cek: function (paksa) {
+    var self = this; if (!Sesi.token || !Sesi.boot || navigator.onLine === false) return;
+    if (!paksa && Date.now() - this.terakhir < 30000) return; this.terakhir = Date.now();
+    API.panggil('auth.profilVersi', {}, { diam: true, sesudah: [] }).then(function (r) {
+      if (!r || !r.v || r.v === (Sesi.boot.me || {}).profil_v) return;
+      return API.panggil('auth.boot', { _fresh: 1 }, { diam: true }).then(function (b) { Data.isi('auth.boot', {}, b); Sesi.terapkanBoot(b); Shell.gambarMenu(); self.terapkanHeader(); });
+    }).catch(function () { });
+  },
+  terapkanHeader: function () {
+    var me = Sesi.boot && Sesi.boot.me, p = $('.hdr .profil'); if (!me || !p) return;
+    p.innerHTML = avatarHtml(me) + '<span class="teks"><b>' + esc(me.nama) + '</b><small>' + esc(me.peran_nama || me.peran) + '</small></span>' + ikon('chevron-down', 'ik-s');
+  }
+};
 function boot() {
   if (!Sesi.muat()) { Layar.masuk(); return; }
   var lama = Sesi.bootTersimpan();
@@ -342,7 +369,7 @@ function boot() {
     Sesi.terapkanBoot(lama); Data.pulihkanSesi(); mulaiAplikasi();          // F5: 0 menunggu
     API.panggil('auth.boot', {}, { diam: true }).then(function (b) {
       Data.isi('auth.boot', {}, b);
-      if (hashData(b) !== hashData(lama)) { Sesi.terapkanBoot(b); Shell.gambarMenu(); Shell.perbaruiLonceng(b.notif_belum || 0); }
+      if (hashData(b) !== hashData(lama)) { Sesi.terapkanBoot(b); Shell.gambarMenu(); Shell.perbaruiLonceng(b.notif_belum || 0); Profil.terapkanHeader(); }
     }).catch(function (er) { if (er.code === 'AUTH_REQUIRED') Sesi.berakhir(er.message); });
     return;
   }

@@ -2,7 +2,7 @@
  * Aturan: halaman tidak pernah memanggil fetch langsung, hanya Q() (baca) dan T() (tulis). */
 'use strict';
 var CFG = window.CONFIG || {};
-var VERSI = '2.3.0';
+var VERSI = '2.4.1';
 var ZONA = 'Asia/Jayapura';
 
 /* ======================= Utilitas ======================= */
@@ -144,6 +144,7 @@ aksiBaca('auth.boot pengguna.list hak.list data.list berkas.ambil sertifikat.mat
   'temuan.cariMirip temuan.kejadian temuan.ganda sm.list sm.detail inv.list inv.katalog pub.list pgd.list pwt.list prb.list dck.list dck.detail st.list ' +
   'ops.ringkas ops.status dash.teknis dash.inventaris dash.ops');
 /** Tulis yang tidak mengubah data yang tampil: cache klien tidak perlu dibuang. */
+aksiBaca('auth.profilVersi formulir.list formulir.detail formulir.item');   // v2.4
 var TULIS_RINGAN = { 'berkas.unggah': 1, 'notif.kuras': 1, 'notif.tandaiBaca': 1, 'audit.ekspor': 1, 'notif.uji': 1 };
 
 var Muat = {
@@ -318,6 +319,7 @@ var Sesi = {
     b.cabang.forEach(function (c) { p.cabang[c.id] = c; });
     b.regional.forEach(function (r) { p.regional[r.id] = r; });
     if (b.ref && b.ref.tipe_jawaban) REF_JAWAB = b.ref.tipe_jawaban;
+    if (b.ref && b.ref.jenis_inspeksi) LABEL.jenis_inspeksi = Object.assign({}, b.ref.jenis_inspeksi_semua || {}, b.ref.jenis_inspeksi);   // v2.4: jenis dinamis
     Tema.terapkan(b.me.warna, b.me.pref);
   },
   bootTersimpan: function () { try { return JSON.parse(sessionStorage.getItem('fiq_boot_' + this.uid) || 'null'); } catch (e) { return null; } },
@@ -512,6 +514,11 @@ var Berkas = {
   bolehVideo: function (modul) { return !!this.MODUL_VIDEO[modul]; },
   maksVideoMB: function () { return Number(((Sesi.boot && Sesi.boot.konfig) || {}).VIDEO_MAKS_MB || 100); },
   apakahVideo: function (x) { return /^video\//.test(x && (x.type || x.mime || x) || ''); },
+  /** v2.4: Word/Excel sebagai evidence (modul bukti). Tipe kosong di sebagian HP: dikenali dari ekstensi. */
+  MIME_DOK: { doc: 'application/msword', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', xls: 'application/vnd.ms-excel', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' },
+  apakahDokumen: function (f) { var ext = String(f.name || '').split('.').pop().toLowerCase(); return /msword|officedocument|ms-excel/.test(f.type || '') || !!(!f.type && this.MIME_DOK[ext]); },
+  ACCEPT_BUKTI: 'image/*,video/*,application/pdf,.doc,.docx,.xls,.xlsx,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  ikonMime: function (m) { m = String(m || ''); return /^video\//.test(m) ? 'video' : /^image\//.test(m) ? 'image' : /pdf/.test(m) ? 'file-text' : /sheet|excel/.test(m) ? 'file-spreadsheet' : 'paperclip'; },
   /** Unggah video bertahap (potongan 4 MB) agar tidak terbentur batas ukuran permintaan Apps Script. onProgres(persen). */
   unggahVideo: function (file, modul, kapalId, onProgres) {
     var maks = this.maksVideoMB() * 1048576, mime = file.type || 'video/mp4';
@@ -535,8 +542,10 @@ var Berkas = {
   unggah: function (file, modul, kapalId, onProgres) {
     var self = this;
     if (this.apakahVideo(file)) return this.unggahVideo(file, modul, kapalId, onProgres);
-    if (!/^(image\/(jpeg|png|webp)|application\/pdf)$/.test(file.type)) return Promise.reject(new ApiError('VALIDATION', this.bolehVideo(modul) ? 'Hanya JPG, PNG, WEBP, PDF, atau video.' : 'Hanya JPG, PNG, WEBP, atau PDF.'));
+    var dok = this.bolehVideo(modul) && this.apakahDokumen(file);
+    if (!/^(image\/(jpeg|png|webp)|application\/pdf)$/.test(file.type) && !dok) return Promise.reject(new ApiError('VALIDATION', this.bolehVideo(modul) ? 'Hanya foto (JPG/PNG/WEBP), video, PDF, Word, atau Excel.' : 'Hanya JPG, PNG, WEBP, atau PDF.'));
     return this.kompres(file).then(function (data) {
+      if (dok && /^data:;base64,|^data:application\/octet-stream;/.test(data)) data = data.replace(/^data:[^;]*;/, 'data:' + self.MIME_DOK[String(file.name).split('.').pop().toLowerCase()] + ';');
       if (data.length * 0.75 > self.maks) throw new ApiError('VALIDATION', 'Ukuran berkas maksimal 5 MB.');
       return T('berkas.unggah', { modul: modul, kapal_id: kapalId || '', data: data, nama: file.name });
     });

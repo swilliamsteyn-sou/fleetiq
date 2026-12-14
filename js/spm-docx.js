@@ -8,7 +8,7 @@
 'use strict';
 
 var SpmDocx = {
-  TEMPLAT: './templat/checklist-spm-nr301.docx?v=' + (typeof VERSI !== 'undefined' ? VERSI : '2.3.0'),
+  TEMPLAT: './templat/checklist-spm-nr301.docx?v=' + (typeof VERSI !== 'undefined' ? VERSI : '2.4.0'),
   VERSI_TEMPLAT: ['2027.1'],                              // versi template SPM yang punya pemetaan ke formulir
   cocok: function (x) { return x && x.jenis_inspeksi === 'SPM' && this.VERSI_TEMPLAT.indexOf(String(x.versi_template)) >= 0; },
 
@@ -117,48 +117,35 @@ var SpmDocx = {
   /** teks multi-baris → isi <w:t> (baris baru = <w:br/>) */
   _teks: function (v) { return this._esc(v).split(/\r?\n/).join('</w:t><w:br/><w:t xml:space="preserve">'); },
 
-  isi: function (xml, d, qr) {
-    var self = this, items = d.items || [], per = {}, temuanItem = {};
-    items.forEach(function (i) { per[i.k] = i; });
+  /** Model isian formulir yang sama untuk Word dan PDF.
+   *  adaKotak(kode, idx) / adaIsian(kode): apakah formulir punya kotak/isian sebaris untuk butir itu (bila tidak, jawaban ditulis di kolom catatan). */
+  model: function (d, adaKotak, adaIsian) {
+    var self = this, items = d.items || [], per = {}, temuanItem = {}, kepala = {}, lampiran = [];
+    items.forEach(function (i) { per[i.k] = i; if (i.t === 'HEADER') kepala[i.k] = i; });
     (d.temuan || []).forEach(function (t) { if (t.kode_item) (temuanItem[t.kode_item] = temuanItem[t.kode_item] || []).push(t); });
-    // kotak yang benar-benar ada di template & isian sebaris yang ada
-    var adaKotak = {}, adaIsian = {};
-    xml.replace(/descr="fiq:cb:([^"#]+)#(\d+)"/g, function (m, k, n) { adaKotak[k + '#' + n] = 1; return m; });
-    xml.replace(/\{\{v:([^}]+)\}\}/g, function (m, k) { adaIsian[k] = 1; return m; });
-
-    // 1) centang: tampilkan yang dipilih, buang sisanya
-    var centang = function (m, k, n) { var i = per[k]; return i && self.indeksPilihan(i) === +n; };
-    xml = xml.replace(/<wps:wsp><wps:cNvPr [^>]*descr="fiq:cb:([^"#]+)#(\d+)"[^>]*\/>(?:(?!<\/wps:wsp>)[\s\S])*<\/wps:wsp>/g, function (m, k, n) {
-      return centang(m, k, n) ? m.replace(' hidden="1"', '') : '';
-    });
-    xml = xml.replace(/<w:r><w:rPr><w:noProof\/><\/w:rPr><w:drawing>(?:(?!<\/w:drawing>)[\s\S])*?descr="fiq:cb:([^"#]+)#(\d+)"(?:(?!<\/w:drawing>)[\s\S])*<\/w:drawing><\/w:r>/g, function (m, k, n) {
-      return centang(m, k, n) ? m.replace(' hidden="1"', '') : '';
-    });
-
-    // 2) isian sebaris
+    var LBL = { EKSPRES: 'ekspres', REGULER: 'reguler' };
+    var pilih = function (k) { var i = per[k]; return i && !i.tb ? self.indeksPilihan(i) : -1; };
     var nilaiButir = function (i) {
-      if (!i) return '';
+      if (!i || i.tb) return '';
       if (i.c === 'NA') return 'N/A';
       if (i.c === 'NV') return 'N/V';
       var sat = i.t !== 'ANGKA' ? '' : /\(knot/i.test(i.u) ? 'knot' : /\(unit/i.test(i.u) ? 'unit' : /\(m²\)/.test(i.u) ? 'm²' : /RPM/.test(i.u) ? 'rpm' : '';
       var v = i.v !== '' && i.v != null ? (i.t === 'TANGGAL' ? self._tglPanjang(i.v) : self._angka(i.v, sat)) : '';
       return [v, i.tx, !v && !i.tx ? i.a : ''].filter(Boolean).join(' · ');
     };
-    xml = xml.replace(/\{\{v:([^}]+)\}\}/g, function (m, k) { return self._teks(nilaiButir(per[k])); });
-
-    // 3) kolom catatan per sub-bagian: {{catatan:<header>[+<header>]|<baris>|<karakter per baris>}}
-    var kepala = {}; items.forEach(function (i) { if (i.t === 'HEADER') kepala[i.k] = i; });
-    var catatan = function (hk) {
-      var out = [];
+    var catatanH = function (hk) {
+      var out = [], tb = {}, nyata = 0;
       items.forEach(function (i) {
         if (i.t === 'HEADER' || String(i.k).indexOf(hk + '-') !== 0) return;
+        nyata++;
+        if (i.tb) { tb[i.ly || 'lain'] = (tb[i.ly || 'lain'] || 0) + 1; return; }
         var label = (String(i.no || '').split(' ').slice(1).join(' ') || i.no || '') + ' ' + i.u, bag = [];
-        var idx = self.indeksPilihan(i), punyaKotak = idx >= 0 && adaKotak[i.k + '#' + idx];
+        var idx = self.indeksPilihan(i), punyaKotak = idx >= 0 && adaKotak(i.k, idx);
         if (i.c === 'NA') bag.push('N/A' + (i.n ? ' (' + i.n + ')' : ''));
         else if (i.c === 'NV') bag.push('tidak dapat diverifikasi' + (i.n ? ' (' + i.n + ')' : ''));
         else {
           if (i.a && !punyaKotak) bag.push(String(i.a).replace(/\s*:\s*$/, ''));
-          if (!adaIsian[i.k]) { if (i.v !== '' && i.v != null) bag.push(i.t === 'TANGGAL' ? self._tglPanjang(i.v) : self._angka(i.v)); if (i.tx) bag.push(i.tx); }
+          if (!adaIsian(i.k)) { if (i.v !== '' && i.v != null) bag.push(i.t === 'TANGGAL' ? self._tglPanjang(i.v) : self._angka(i.v)); if (i.tx) bag.push(i.tx); }
           else if (i.tx && i.a) bag.push(i.tx);
           if (i.n) bag.push(i.n);
         }
@@ -168,45 +155,73 @@ var SpmDocx = {
         });
         if (bag.length) out.push(label.trim() + ': ' + bag.join('; '));
       });
+      var jenis = Object.keys(tb);
+      if (jenis.length) {
+        var semua = jenis.reduce(function (n, k) { return n + tb[k]; }, 0) === nyata;
+        out.unshift((semua ? 'Tidak berlaku' : 'Butir kapal ' + jenis.map(function (k) { return LBL[k] || k; }).join('/') + ' tidak berlaku') + ': kapal tidak melayani kelas ' +
+          jenis.map(function (k) { return LBL[k] || k; }).join('/') + ' (jenis pelayanan ' + String(((d.inspeksi || {}).layanan || '')).toLowerCase().replace('_', ' & ') + ').');
+      }
       return out;
     };
-    var lampiran = [];
-    xml = xml.replace(/\{\{catatan:([^|}]+)\|(\d+)\|(\d+)\}\}/g, function (m, hs, baris, kar) {
-      baris = +baris; kar = Math.max(20, +kar);
-      var semua = [];
-      hs.split('+').forEach(function (hk) { semua = semua.concat(catatan(hk).map(function (l) { return { h: hk, l: l }; })); });
+    /** isi kolom catatan untuk token "hk[+hk]|baris|karakter"; sisa yang tidak muat masuk Lampiran Catatan */
+    var catatan = function (inner) {
+      var m = /^([^|]+)\|(\d+)\|(\d+)$/.exec(inner); if (!m) return '';
+      var baris = +m[2], kar = Math.max(20, +m[3]), semua = [];
+      m[1].split('+').forEach(function (hk) { semua = semua.concat(catatanH(hk).map(function (l) { return { h: hk, l: l }; })); });
       var tinggi = function (l) { return Math.max(1, Math.ceil(l.length / kar)); };
       var total = semua.reduce(function (n, x) { return n + tinggi(x.l); }, 0);
-      if (total <= baris) return self._teks(semua.map(function (x) { return x.l; }).join('\n'));
+      if (total <= baris) return semua.map(function (x) { return x.l; }).join('\n');
       var muat = [], pakai = 0, sisa = [];
       semua.forEach(function (x) { if (!sisa.length && pakai + tinggi(x.l) <= baris - 1) { muat.push(x.l); pakai += tinggi(x.l); } else sisa.push(x); });
       sisa.forEach(function (x) { lampiran.push(x); });
       muat.push('(' + sisa.length + ' catatan lain: lihat Lampiran Catatan di halaman akhir)');
-      return self._teks(muat.join('\n'));
-    });
-    var teksLampiran = '';
-    if (lampiran.length) {
+      return muat.join('\n');
+    };
+    var lampiranTeks = function () {
+      if (!lampiran.length) return '';
       var baris2 = ['LAMPIRAN CATATAN (lanjutan kolom catatan)'], hAkhir = '';
       lampiran.forEach(function (x) {
         if (x.h !== hAkhir) { var h = kepala[x.h] || {}; baris2.push((h.no ? h.no + ' ' : '') + (h.u || x.h)); hAkhir = x.h; }
         baris2.push('   • ' + x.l);
       });
-      teksLampiran = baris2.join('\n');
-    }
-    xml = xml.replace('{{lampiran}}', self._teks(teksLampiran));
+      return baris2.join('\n');
+    };
+    return { pilih: pilih, isian: function (k) { return nilaiButir(per[k]); }, catatan: catatan, lampiran: lampiranTeks, umum: this.nilaiUmum(d) };
+  },
+
+  /** gambar QR inline (relasi rIdFiqQR → media/qr-fiq.png) */
+  _qrRun: function (emu) {
+    return '<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="' + emu + '" cy="' + emu + '"/><wp:docPr id="99001" name="QR verifikasi"/>' +
+      '<a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">' +
+      '<pic:nvPicPr><pic:cNvPr id="99001" name="qr-fiq.png"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rIdFiqQR"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>' +
+      '<pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="' + emu + '" cy="' + emu + '"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>';
+  },
+  isi: function (xml, d, qr) {
+    var self = this;
+    var adaKotak = {}, adaIsian = {};
+    xml.replace(/descr="fiq:cb:([^"#]+)#(\d+)"/g, function (m, k, n) { adaKotak[k + '#' + n] = 1; return m; });
+    xml.replace(/\{\{v:([^}]+)\}\}/g, function (m, k) { adaIsian[k] = 1; return m; });
+    var M = this.model(d, function (k, i) { return !!adaKotak[k + '#' + i]; }, function (k) { return !!adaIsian[k]; });
+
+    // 1) centang: tampilkan yang dipilih, buang sisanya
+    var centang = function (m, k, n) { return M.pilih(k) === +n; };
+    xml = xml.replace(/<wps:wsp><wps:cNvPr [^>]*descr="fiq:cb:([^"#]+)#(\d+)"[^>]*\/>(?:(?!<\/wps:wsp>)[\s\S])*<\/wps:wsp>/g, function (m, k, n) {
+      return centang(m, k, n) ? m.replace(' hidden="1"', '') : '';
+    });
+    xml = xml.replace(/<w:r><w:rPr><w:noProof\/><\/w:rPr><w:drawing>(?:(?!<\/w:drawing>)[\s\S])*?descr="fiq:cb:([^"#]+)#(\d+)"(?:(?!<\/w:drawing>)[\s\S])*<\/w:drawing><\/w:r>/g, function (m, k, n) {
+      return centang(m, k, n) ? m.replace(' hidden="1"', '') : '';
+    });
+    // 2) isian sebaris
+    xml = xml.replace(/\{\{v:([^}]+)\}\}/g, function (m, k) { return self._teks(M.isian(k)); });
+    // 3) kolom catatan per sub-bagian: {{catatan:<header>[+<header>]|<baris>|<karakter per baris>}}
+    xml = xml.replace(/\{\{catatan:([^}]+)\}\}/g, function (m, inner) { return self._teks(M.catatan(inner)); });
+    xml = xml.replace('{{lampiran}}', self._teks(M.lampiran()));
 
     // 4) QR verifikasi (paragraf {{qr}})
-    xml = xml.replace(/<w:r>(?:(?!<\/w:r>)[\s\S])*?\{\{qr\}\}<\/w:t><\/w:r>/, function () {
-      if (!qr) return '';
-      var emu = 900000;
-      return '<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="' + emu + '" cy="' + emu + '"/><wp:docPr id="99001" name="QR verifikasi"/>' +
-        '<a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">' +
-        '<pic:nvPicPr><pic:cNvPr id="99001" name="qr-fiq.png"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rIdFiqQR"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>' +
-        '<pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="' + emu + '" cy="' + emu + '"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>';
-    });
+    xml = xml.replace(/<w:r>(?:(?!<\/w:r>)[\s\S])*?\{\{qr\}\}<\/w:t><\/w:r>/, function () { return qr ? self._qrRun(900000) : ''; });
 
     // 5) identitas & pengesahan
-    var u = this.nilaiUmum(d);
+    var u = M.umum;
     xml = xml.replace(/\{\{([a-z_]+)\}\}/g, function (m, k) { return k in u ? self._teks(u[k]) : ''; });
     return xml;
   },
@@ -230,6 +245,84 @@ var SpmDocx = {
       if (core) f['docProps/core.xml'] = dec.decode(core).replace(/<dc:title>[\s\S]*?<\/dc:title>|<dc:title\/>/, '').replace('</cp:coreProperties>', '<dc:title>' + self._esc('Checklist Pemeriksaan SPM ' + (d.kapal.nama_kapal || '') + ' ' + (d.inspeksi.tgl_mulai || '')) + '</dc:title></cp:coreProperties>');
       return self.zip(Object.keys(f).map(function (n) { return { nama: n, data: f[n] }; }));
     });
+  },
+
+  /* ---------------- PDF: halaman formulir asli + isian ---------------- */
+  PDF: 'checklist-spm-nr301',
+  /** d = inspeksi.laporan, aset = { pdf, peta } dari FormPdf.ambil → Blob PDF */
+  buatPdf: function (d, aset, logo) {
+    var self = this, P = aset.peta, F = FormPdf, ver = d.verifikasi, verUrl = '';
+    if (ver) verUrl = /^https?:/.test(ver.url) ? ver.url : (typeof location !== 'undefined' ? location.href.split('#')[0].replace(/[^/]*$/, '') : '') + String(ver.url).replace(/^\/+/, '');
+    var M = this.model(d, function (k, i) { return !!P.kotak[k + '#' + i]; }, function (k) { return !!P.token['v:' + k]; });
+    var K = P.pdf.hal.map(function (h) { return F.kanvas(h.mb[3]); });
+    // centang
+    Object.keys(P.kotak).forEach(function (kk) { var r = P.kotak[kk], p = kk.split('#'); if (M.pilih(p[0]) === +p[1]) K[r[0]].centang(r.slice(1)); });
+    // token
+    var u = M.umum;
+    F.tiap(P.token, function (nama, t) {
+      var k = K[t.p], teks = '', uk = t.sz || 9;
+      if (/^v:/.test(nama)) teks = M.isian(nama.slice(2));
+      else if (/^catatan:/.test(nama)) teks = M.catatan(nama.slice(8));
+      else if (nama in u && ['hari', 'tanggal', 'jam_mulai'].indexOf(nama) < 0) teks = u[nama];
+      if (!teks) return;
+      var w = t.box ? t.box[0] : 260, h = t.box ? t.box[1] : uk * 1.2;
+      if (!/^catatan:/.test(nama) && F.lebar(teks, uk) > w) { var bb = F.bungkus(teks, w, uk); if (bb.length * uk * 1.15 > h + uk * 0.6) { uk = Math.max(6, uk * 0.85); } }
+      k.kotakTeks(F.kiri(t, w), t.y0, w, /^catatan:/.test(nama) ? h : Math.max(h, uk * 1.15), teks, uk, { rata: F.rata(t) });
+    });
+    // "Pada hari … tanggal … mulai pukul … telah dilakukan pemeriksaan fasilitas pelayanan" (formulir tanpa ruang isian: baris ditulis ulang)
+    var bh = P.cari && P.cari['Pada hari'];
+    if (bh) {
+      var kal = 'Pada hari ' + (u.hari || '…') + ' tanggal ' + (u.tanggal || '…') + ' mulai pukul ' + (u.jam_mulai || '…') + ' telah dilakukan pemeriksaan fasilitas pelayanan';
+      K[bh.p].putih(bh.x0 - 0.5, bh.y0 - 0.3, bh.x1 - bh.x0 + 1, bh.y1 - bh.y0 + 0.6).teks(bh.x0, bh.y0 + 0.4, kal, Math.min(8.5, bh.sz));
+    }
+    // halaman pengesahan + lampiran (halaman tambahan dengan header "Halaman : Lampiran")
+    var akhir = P.pdf.hal.length - 1, ar = P.area[akhir], tambahan = [];
+    var x0 = ar[0], x1 = ar[2], lebar = x1 - x0, yMax = ar[3] - 6;
+    var halBaru = function () { var kv = F.kanvas(P.pdf.hal[akhir].mb[3]); tambahan.push({ kanvas: kv, dasar: akhir }); return kv; };
+    var kv = K[akhir], y = ar[1] + 14;
+    var paragraf = function (teks, uk, o) {
+      o = o || {};
+      F.bungkus(teks, lebar - (o.ind || 0), uk, o.tebal).forEach(function (b) {
+        if (y + uk * 1.2 > yMax) { kv = halBaru(); y = ar[1] + 14; }
+        kv.teks(x0 + (o.ind || 0), y, b, uk, o); y += uk * 1.25;
+      });
+    };
+    paragraf('PENGESAHAN HASIL PEMERIKSAAN', 9, { tebal: true }); y += 3;
+    paragraf(u.kesimpulan || '–', 8.5); y += 10;
+    // tabel tanda tangan 3 kolom
+    if (y + 110 > yMax) { kv = halBaru(); y = ar[1] + 14; }
+    var kol = [['Pemeriksa,', u.pemeriksa, u.pemeriksa_jabatan], ['Nakhoda,', u.nakhoda, 'KMP. ' + (u.nama_kapal_pendek || '')], ['Mengetahui,', u.mengetahui, u.mengetahui_tanggal]];
+    var lk = Math.min(150, lebar / 3), xm = x0 + (lebar - lk * 3) / 2;
+    kol.forEach(function (c, i) {
+      var cx = xm + lk * i + lk / 2;
+      kv.teks(cx, y, c[0], 9, { rata: 'tengah' });
+      kv.teks(cx, y + 58, c[1] || '', 9, { rata: 'tengah', tebal: true });
+      kv.garis(cx - lk / 2 + 8, y + 70, cx + lk / 2 - 8, y + 70, 0.5);
+      kv.teks(cx, y + 73, c[2] || '', 9, { rata: 'tengah' });
+    });
+    y += 92;
+    if (verUrl) {
+      if (y + 80 > yMax) { kv = halBaru(); y = ar[1] + 14; }
+      kv.qr(x1 - 70, y, 70, verUrl); y += 74;
+    }
+    F.bungkus(u.verifikasi_teks, lebar * 0.75, 7).forEach(function (b) { kv.teks(x1, y, b, 7, { rata: 'kanan' }); y += 8.5; });
+    y += 10;
+    var lamp = M.lampiran();
+    if (lamp) lamp.split('\n').forEach(function (b, i) { paragraf(b.replace(/^ {3}/, ''), 7.5, { tebal: i === 0, ind: /^ {3}/.test(b) ? 10 : 0 }); });
+    return F.logoJpeg(logo).then(function (lg) { return F.tulis(aset.pdf, P.pdf, K, tambahan, lg); });
+  },
+  /** Ekspor PDF satu inspeksi SPM. */
+  eksporPdf: function (id) {
+    var self = this;
+    return Promise.all([Q('inspeksi.laporan', { id: id }), FormPdf.ambil(this.PDF)]).then(function (h) {
+      var d = h[0].data;
+      if (!self.cocok(d.inspeksi)) throw new Error('Formulir NR-301.00.02 hanya untuk inspeksi SPM template versi ' + self.VERSI_TEMPLAT.join('/') + '.');
+      return self.buatPdf(d, h[1]).then(function (blob) {
+        unduhBlob(blob, 'Checklist_SPM_' + String(d.kapal.nama_kapal || '').replace(/^KMP\.?\s*/i, '').replace(/[^\w\- ]+/g, '').replace(/\s+/g, '_') + '_' + d.inspeksi.tgl_mulai + '.pdf');
+        API.panggil('audit.ekspor', { modul: 'INSPEKSI', format: 'PDF', ref: id, laporan: 'Formulir NR-301.00.02', baris: (d.items || []).length }, { diam: true }).catch(function () { });
+        Toast.ok('Formulir Checklist Pemeriksaan SPM (PDF) diunduh.');
+      });
+    }).catch(function (e) { Toast.galat(e); });
   },
 
   _tpl: null,
