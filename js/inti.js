@@ -2,7 +2,7 @@
  * Aturan: halaman tidak pernah memanggil fetch langsung, hanya Q() (baca) dan T() (tulis). */
 'use strict';
 var CFG = window.CONFIG || {};
-var VERSI = '2.6.0';
+var VERSI = '2.7.0';
 var ZONA = 'Asia/Jayapura';
 
 /* ======================= Utilitas ======================= */
@@ -763,6 +763,43 @@ function pilihFilter(nama, label, opsi, v, aksi) {
   return '<div class="fld"><label>' + esc(label) + '</label><select class="in" name="' + nama + '" data-ubah="' + (aksi || 'saring') + '"><option value="">Semua</option>' +
     opsi.map(function (x) { return '<option value="' + esc(x[0]) + '"' + (String(x[0]) === String(v || '') ? ' selected' : '') + '>' + esc(x[1]) + '</option>'; }).join('') + '</select></div>';
 }
+/** v2.7: filter pilihan ganda. opsi [[nilai, label, jumlah?]], dipilih = array nilai. Aksi halaman: pgUbah (centang), pgSemua, pgKosong, pgHapus (chip). */
+var PilihGanda = {
+  ringkas: function (dipilih, kosong) { return !dipilih.length ? (kosong || 'Semua') : dipilih.length === 1 ? dipilih[0] : dipilih.length + ' jenis dipilih'; },
+  html: function (nama, label, opsi, dipilih, o) {
+    o = o || {}; dipilih = dipilih || [];
+    return '<div class="fld pg" data-pg="' + esc(nama) + '"><label>' + esc(label) + '</label><details class="pg-d">' +
+      '<summary class="in pg-ring' + (dipilih.length ? ' terisi' : '') + '" data-pg-ring>' + esc(PilihGanda.ringkas(dipilih, o.kosong)) + '</summary>' +
+      '<div class="pg-panel">' + (opsi.length > 6 ? '<div class="pg-cari in-ikon">' + ikon('search', 'ik-s') + '<input class="in" type="search" placeholder="' + esc(o.cari || 'Cari…') + '" data-ketik="pgCari" data-pg-cari></div>' : '') +
+      '<div class="pg-daftar">' + (opsi.length ? opsi.map(function (x) {
+        return '<label class="pg-opsi" data-teks="' + esc(String(x[1]).toLowerCase()) + '"><input type="checkbox" name="' + esc(nama) + '" value="' + esc(x[0]) + '" data-ubah="pgUbah"' + (dipilih.indexOf(x[0]) >= 0 ? ' checked' : '') + '>' +
+          '<span>' + esc(x[1]) + '</span>' + (x[2] != null ? '<small>' + x[2] + '</small>' : '') + '</label>';
+      }).join('') : '<p class="redup kecil" style="padding:8px">Tidak ada pilihan.</p>') + '</div>' +
+      '<div class="pg-kaki"><button type="button" class="tbl tbl-kecil" data-aksi="pgSemua" data-pg-nama="' + esc(nama) + '">Pilih semua</button><button type="button" class="tbl tbl-kecil" data-aksi="pgKosong" data-pg-nama="' + esc(nama) + '">Kosongkan</button><button type="button" class="tbl tbl-kecil tbl-utama" data-aksi="pgTutup">Selesai</button></div>' +
+      '</div></details></div>';
+  },
+  chip: function (nama, dipilih) {
+    return dipilih.map(function (v) { return '<span class="pg-chip">' + esc(v) + '<button type="button" data-aksi="pgHapus" data-pg-nama="' + esc(nama) + '" data-v="' + esc(v) + '" aria-label="Hapus ' + esc(v) + '">×</button></span>'; }).join('');
+  },
+  nilai: function (wadah, nama) { return [].slice.call(wadah.querySelectorAll('.pg[data-pg="' + nama + '"] input[type=checkbox]:checked')).map(function (c) { return c.value; }); },
+  /** Pasang aksi standar pada ctx.aksi; ubah(dipilih) dipanggil setiap pilihan berubah. */
+  pasang: function (ctx, wadah, nama, o) {
+    var sinkron = function () {
+      var v = PilihGanda.nilai(wadah, nama), r = wadah.querySelector('.pg[data-pg="' + nama + '"] [data-pg-ring]');
+      if (r) { r.textContent = PilihGanda.ringkas(v, o.kosong); r.classList.toggle('terisi', !!v.length); }
+      o.ubah(v);
+    };
+    var semua = function (cek) { [].slice.call(wadah.querySelectorAll('.pg[data-pg="' + nama + '"] .pg-opsi')).forEach(function (l) { if (cek && l.hidden) return; l.querySelector('input').checked = cek; }); sinkron(); };
+    ctx.aksi.pgUbah = sinkron;
+    ctx.aksi.pgSemua = function () { semua(true); };
+    ctx.aksi.pgKosong = function () { semua(false); };
+    ctx.aksi.pgTutup = function (el) { var d = el.closest('details'); if (d) d.open = false; };
+    ctx.aksi.pgHapus = function (el) { var c = wadah.querySelector('.pg[data-pg="' + nama + '"] input[value="' + (window.CSS && CSS.escape ? CSS.escape(el.getAttribute('data-v')) : el.getAttribute('data-v')) + '"]'); if (c) { c.checked = false; sinkron(); } };
+    ctx.aksi.pgCari = function (el) { var t = el.value.toLowerCase(); [].slice.call(el.closest('.pg').querySelectorAll('.pg-opsi')).forEach(function (l) { l.hidden = t && l.getAttribute('data-teks').indexOf(t) < 0; }); };
+  }
+};
+document.addEventListener('click', function (e) { [].slice.call(document.querySelectorAll('details.pg-d[open]')).forEach(function (d) { if (!d.contains(e.target)) d.open = false; }); });
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape') [].slice.call(document.querySelectorAll('details.pg-d[open]')).forEach(function (d) { d.open = false; }); });
 function cariFilter(v, ph, aksi) { return '<div class="cari-kecil">' + ikon('search') + '<input class="in" type="search" name="q" placeholder="' + esc(ph || 'Cari…') + '" value="' + esc(v || '') + '" data-ketik="' + (aksi || 'cari') + '"></div>'; }
 var KATEGORI = {
   ASURANSI: 'Asuransi', ISM: 'ISM Code', ISPS: 'ISPS Code', IZIN: 'Perizinan', KESEHATAN: 'Kesehatan', KLAS: 'Klasifikasi', MLC: 'MLC', OPERASIONAL: 'Operasional',

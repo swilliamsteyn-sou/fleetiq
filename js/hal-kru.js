@@ -223,22 +223,37 @@ Router.daftar('kru', {
   render: function (ctx) { return HalKru.render(ctx); }
 });
 var HalKru = {
-  STATUS_DOK: [['VALID', 'Valid'], ['AKAN_KEDALUWARSA', 'Akan kedaluwarsa'], ['KEDALUWARSA', 'Kedaluwarsa'], ['BELUM_ADA', 'Belum ada / tanpa tanggal']],
+  STATUS_DOK: [['VALID', 'Valid'], ['AKAN_KEDALUWARSA', 'Akan kedaluwarsa'], ['KEDALUWARSA', 'Kedaluwarsa'], ['BELUM_ADA', 'Belum ada / tanpa tanggal'], ['MASALAH', 'Bermasalah (kedaluwarsa / belum ada)']],
+  /** v2.7: jenis dokumen terpilih (parameter jdok, dipisah "|"). */
+  jenis: function (q) { return q && q.jdok ? String(q.jdok).split('|').filter(Boolean) : []; },
+  dokOk: function (s) { return s === 'VALID' || s === 'PERMANEN' || s === 'AKAN_KEDALUWARSA'; },
+  /** Dokumen wajib kru yang termasuk jenis terpilih (semua bila tidak ada jenis dipilih). */
+  dokJenis: function (r, q) { var j = HalKru.jenis(q), d = r.dok_rinci || []; return j.length ? d.filter(function (x) { return j.indexOf(x.n) >= 0; }) : d; },
+  /** Kru punya dokumen bermasalah (dibatasi jenis terpilih bila ada). */
+  masalah: function (r, q) { return HalKru.jenis(q).length ? HalKru.dokJenis(r, q).some(function (x) { return !HalKru.dokOk(x.s); }) : r.dok_masalah.length > 0; },
+  /** Pilihan jenis dokumen dari data: [nama, nama, jumlah kru]. */
+  opsiJenis: function (rows) {
+    var n = {}; rows.forEach(function (r) { (r.dok_rinci || []).forEach(function (x) { n[x.n] = (n[x.n] || 0) + 1; }); });
+    return Object.keys(n).sort(function (a, b) { return a.localeCompare(b, 'id'); }).map(function (k) { return [k, k, n[k]]; });
+  },
   bulanDepan: function () { var d = new Date(hariIni() + 'T00:00:00'); d.setMonth(d.getMonth() + 1); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2); },
   /** Satu dokumen wajib cocok dengan filter status dokumen & rentang tanggal berlaku. */
   dokCocok: function (x, q) {
-    if (q.stdok) {
+    var j = HalKru.jenis(q);
+    if (j.length && j.indexOf(x.n) < 0) return false;
+    if (q.stdok === 'MASALAH') { if (HalKru.dokOk(x.s)) return false; }
+    else if (q.stdok) {
       var s = x.s === 'PERMANEN' ? 'VALID' : x.s === 'TANPA_TANGGAL' ? 'BELUM_ADA' : x.s;
       if (s !== q.stdok) return false;
     }
     if (q.dari || q.sampai) { if (!x.t) return false; if (q.dari && x.t < q.dari) return false; if (q.sampai && x.t > q.sampai) return false; }
     return true;
   },
-  aktifDok: function (q) { return !!(q.stdok || q.dari || q.sampai); },
+  aktifDok: function (q) { return !!(q.stdok || q.dari || q.sampai || q.jdok); },
   /** Kru lolos filter dokumen: "Valid" tanpa rentang = semua dokumen wajib valid; selain itu = minimal satu dokumen cocok. */
   cocokDok: function (r, q) {
     if (!HalKru.aktifDok(q)) return true;
-    var dok = r.dok_rinci || [];
+    var dok = HalKru.dokJenis(r, q);
     if (q.stdok === 'VALID' && !q.dari && !q.sampai) return dok.length > 0 && dok.every(function (x) { return x.s === 'VALID' || x.s === 'PERMANEN'; });
     return dok.some(function (x) { return HalKru.dokCocok(x, q); });
   },
@@ -247,20 +262,22 @@ var HalKru = {
     var lbl = {}; HalKru.STATUS_DOK.forEach(function (x) { lbl[x[0]] = x[1]; });
     var rentang = q.dari || q.sampai ? (q.dari ? tgl(q.dari) : '…') + ' s.d. ' + (q.sampai ? tgl(q.sampai) : '…') : '';
     var filter = [q.kapal_id ? (q.kapal_id === '-' ? 'Belum ditempatkan' : Sesi.namaKapal(q.kapal_id)) : '', q.jabatan ? (Sesi.peta.jabatan && Sesi.peta.jabatan[q.jabatan] ? Sesi.peta.jabatan[q.jabatan].nama : q.jabatan) : '',
-      q.stdok ? 'Dokumen ' + lbl[q.stdok].toLowerCase() : '', rentang ? 'Berlaku s.d. ' + rentang : ''].filter(Boolean).join(' · ');
+      HalKru.jenis(q).length ? 'Jenis dokumen: ' + HalKru.jenis(q).join(', ') : '', q.stdok ? 'Dokumen ' + lbl[q.stdok].toLowerCase() : '', rentang ? 'Berlaku s.d. ' + rentang : ''].filter(Boolean).join(' · ');
+    var J = HalKru.jenis(q), masalahTeks = function (r) { return J.length ? HalKru.dokJenis(r, q).filter(function (x) { return !HalKru.dokOk(x.s); }).map(function (x) { return x.n + ' (' + (LABEL.dokumen[x.s] || x.s) + ')'; }) : r.dok_masalah; };
     var meta = [['Per tanggal', tgl(hariIni(), true)], ['Jumlah kru', rows.length]];
     if (filter) meta.push(['Filter', filter]);
     var bagian = [{ judul: 'Kru', waMaks: 50, wa: HalKru.aktifDok(q) ? false : undefined, tabel: { kepala: ['Nama', 'Kode pelaut', 'NIK', 'Kapal', 'Jabatan', 'Status', 'Di kapal', 'Dokumen OK', 'Dokumen bermasalah'],
-      baris: rows.map(function (r) { return [r.nama, r.kode_pelaut, r.nik, r.nama_kapal, r.jabatan, LABEL.penempatan[r.status_penempatan] || r.status_penempatan, r.masa_kapal, r.dok_total ? r.dok_ok + '/' + r.dok_total : '', r.dok_masalah.join('; ')]; }) } }];
+      baris: rows.map(function (r) { return [r.nama, r.kode_pelaut, r.nik, r.nama_kapal, r.jabatan, LABEL.penempatan[r.status_penempatan] || r.status_penempatan, r.masa_kapal, r.dok_total ? r.dok_ok + '/' + r.dok_total : '', masalahTeks(r).join('; ')]; }) } }];
     if (HalKru.aktifDok(q)) {
       var dok = [];
-      rows.forEach(function (r) { (r.dok_rinci || []).forEach(function (x) { if (q.stdok === 'VALID' && !q.dari && !q.sampai ? true : HalKru.dokCocok(x, q)) dok.push({ r: r, x: x }); }); });
+      rows.forEach(function (r) { HalKru.dokJenis(r, q).forEach(function (x) { if (q.stdok === 'VALID' && !q.dari && !q.sampai ? true : HalKru.dokCocok(x, q)) dok.push({ r: r, x: x }); }); });
       dok.sort(function (a, b) { return String(a.x.t || '9999').localeCompare(String(b.x.t || '9999')) || String(a.r.nama).localeCompare(String(b.r.nama)); });
       meta.push(['Jumlah dokumen', dok.length]);
       bagian.push({ judul: 'Rincian dokumen kru', waMaks: 60, tabel: { kepala: ['Nama', 'Kapal', 'Jabatan', 'Dokumen', 'Berlaku s.d.', 'Sisa hari', 'Status'],
         baris: dok.map(function (o) { return [o.r.nama, o.r.nama_kapal || '-', o.r.jabatan || '-', o.x.n, o.x.t || '', o.x.d == null ? '' : o.x.d, LABEL.dokumen[o.x.s] || o.x.s]; }) } });
     }
-    return { judul: 'Daftar Kru' + (q.stdok ? ' · Dokumen ' + lbl[q.stdok] : ''), lanskap: true, nama: 'Daftar_Kru' + (q.stdok ? '_' + q.stdok : '') + (q.dari || q.sampai ? '_' + (q.dari || 'awal') + '_sd_' + (q.sampai || 'akhir') : ''), meta: meta, bagian: bagian };
+    var jNama = J.length === 1 ? '_' + J[0].replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '') : J.length > 1 ? '_' + J.length + '_jenis' : '';
+    return { judul: 'Daftar Kru' + (J.length === 1 ? ' · ' + J[0] : J.length > 1 ? ' · ' + J.length + ' jenis dokumen' : '') + (q.stdok ? ' · ' + (q.stdok === 'MASALAH' ? 'Dokumen bermasalah' : 'Dokumen ' + lbl[q.stdok]) : ''), lanskap: true, nama: 'Daftar_Kru' + jNama + (q.stdok ? '_' + q.stdok : '') + (q.dari || q.sampai ? '_' + (q.dari || 'awal') + '_sd_' + (q.sampai || 'akhir') : ''), meta: meta, bagian: bagian };
   },
   render: function (ctx) {
     bukaDariQ(ctx, 'buka', function (id) { Kru.detail(id); });
@@ -289,16 +306,18 @@ var HalKru = {
     var q = ctx.q, isi = $('[data-isi]', ctx.el), semua = d.rows;
     var kpi = function (v, label, kls, n) { return '<a href="#" class="kartu kpi ' + kls + (q.dok === v ? ' aktif-kpi' : '') + '" data-aksi="kpi" data-v="' + v + '"><b>' + n + '</b><span>' + label + '</span></a>'; };
     isi.innerHTML = '<div class="grid g4 kpi-grid mb">' + kpi('', 'Kru aktif', '', semua.length) + kpi('onboard', 'On board', 'laik', hitung(semua, function (r) { return r.status_penempatan === 'ON_BOARD'; })) +
-        kpi('masalah', 'Dokumen bermasalah', 'tidak', hitung(semua, function (r) { return r.dok_masalah.length; })) + kpi('rotasi', 'Perlu rotasi', 'syarat', hitung(semua, function (r) { return r.perlu_rotasi; })) + '</div>' +
+        kpi('masalah', 'Dokumen bermasalah', 'tidak', hitung(semua, function (r) { return HalKru.masalah(r, q); })) + kpi('rotasi', 'Perlu rotasi', 'syarat', hitung(semua, function (r) { return r.perlu_rotasi; })) + '</div>' +
       '<div class="kartu filter-bar mb">' + (Sesi.boot.kapal.length > 1 ? pilihFilter('kapal_id', 'Kapal', opsiKapal().concat([['-', '(Belum ditempatkan)']]), q.kapal_id) : '') +
         pilihFilter('status', 'Penempatan', [['ON_BOARD', 'On board'], ['CUTI', 'Cuti'], ['OFF', 'Belum / tidak di kapal']], q.status) +
         pilihFilter('jabatan', 'Jabatan', opsiJabatan(), q.jabatan) +
+        PilihGanda.html('jdok', 'Jenis dokumen', HalKru.opsiJenis(semua), HalKru.jenis(q), { kosong: 'Semua jenis', cari: 'Cari jenis dokumen…' }) +
         pilihFilter('stdok', 'Status dokumen', HalKru.STATUS_DOK, q.stdok) +
         '<div class="fld"><label>Berlaku s.d. dari</label><input class="in" type="date" name="dari" value="' + esc(q.dari || '') + '" data-ubah="saring"></div>' +
         '<div class="fld"><label>Berlaku s.d. sampai</label><input class="in" type="date" name="sampai" value="' + esc(q.sampai || '') + '" data-ubah="saring"></div>' +
         cariFilter(q.q, 'Cari nama / kode pelaut / NIK') +
         '<button class="tbl tbl-kecil" data-aksi="rekapKru" title="Dokumen kru yang berakhir pada satu bulan, kirim ke email & WhatsApp">' + ikon('send', 'ik-s') + 'Rekap bulanan</button>' +
-        '<button class="tbl tbl-kecil" data-aksi="segarkan">' + ikon('refresh-cw', 'ik-s') + 'Segarkan</button></div>' +
+        '<button class="tbl tbl-kecil" data-aksi="segarkan">' + ikon('refresh-cw', 'ik-s') + 'Segarkan</button>' +
+        '<div class="pg-chips" data-pg-chips>' + PilihGanda.chip('jdok', HalKru.jenis(q)) + '</div></div>' +
       '<div class="kartu" data-tabel></div>';
     var saring = function () {
       var t = (q.q || '').toLowerCase();
@@ -307,7 +326,7 @@ var HalKru = {
         if (q.status && r.status_penempatan !== q.status) return false;
         if (q.jabatan && r.kode_jabatan !== q.jabatan) return false;
         if (q.dok === 'onboard' && r.status_penempatan !== 'ON_BOARD') return false;
-        if (q.dok === 'masalah' && !r.dok_masalah.length) return false;
+        if (q.dok === 'masalah' && !HalKru.masalah(r, q)) return false;
         if (q.dok === 'rotasi' && !r.perlu_rotasi) return false;
         if (!HalKru.cocokDok(r, q)) return false;
         if (t && (r.nama + ' ' + r.kode_pelaut + ' ' + r.nik + ' ' + r.crew_id).toLowerCase().indexOf(t) < 0) return false;
@@ -329,6 +348,11 @@ var HalKru = {
     var ubahQ = function (p) { gantiQ(ctx, Object.assign({}, q, p)); q = ctx.q; };
     ctx.aksi.saring = function (el) { var p = {}; p[el.name] = el.value; ubahQ(p); tabel.set(saring()); };
     ctx.aksi.cari = debounce(function (el) { ubahQ({ q: el.value }); tabel.set(saring()); }, 160);
+    PilihGanda.pasang(ctx, isi, 'jdok', { kosong: 'Semua jenis', ubah: function (v) {
+      ubahQ({ jdok: v.join('|') }); tabel.set(saring());
+      $('[data-pg-chips]', isi).innerHTML = PilihGanda.chip('jdok', v);
+      $('.kpi[data-v=masalah] b', isi).textContent = hitung(semua, function (r) { return HalKru.masalah(r, q); });
+    } });
     ctx.aksi.kpi = function (el) { var v = el.getAttribute('data-v'); ubahQ({ dok: q.dok === v ? '' : v }); ctx.muatUlang(); };
     ctx.aksi.rekapKru = function () { V21.rekapBulanan(q.dari ? q.dari.slice(0, 7) : HalKru.bulanDepan(), q.kapal_id && q.kapal_id !== '-' ? q.kapal_id : '', 'KRU'); };
     ctx.aksi.ekspor = function (el) {
