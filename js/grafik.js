@@ -3,7 +3,7 @@
 'use strict';
 var WARNA = {
   klas: { CRITICAL: '#A63F3C', MAJOR: '#E2A72E', MINOR: '#3E7A30', OBSERVATION: '#3F6FA8' },
-  status: { VALID: '#3E7A30', AKAN: '#E2A72E', KEDALUWARSA: '#A63F3C', LAIN: '#B5A497' },
+  status: { VALID: '#3E7A30', AKAN: '#E2A72E', KEDALUWARSA: '#A63F3C', BELUM_ADA: '#5E4B6E', LAIN: '#B5A497' },
   seri: '#56744A', grid: '#EADBC9', permukaan: '#FCF6EE'
 };
 var Grafik = {

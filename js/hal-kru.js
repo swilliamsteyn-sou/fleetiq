@@ -319,6 +319,7 @@ var HalKru = {
       ctx.el.innerHTML = '<div class="kepala-hal"><div><h1>Kru</h1><p>Data awak kapal, penempatan, dan kepatuhan dokumen wajib per jabatan.</p></div><div class="baris bungkus">' +
         segmen(matriks ? 'matriks' : '') +
         '<button class="tbl" data-aksi="ekspor">' + ikon('download') + 'Ekspor</button>' +
+        (Sesi.boleh('KRU', 'tambah') || Sesi.boleh('KRU', 'ubah') ? '<a class="tbl" href="#/impor-berkas?jenis=KRU" title="Masukkan banyak scan dokumen kru dari folder laptop">' + ikon('folder-up') + 'Impor dokumen</a>' : '') +
         (Sesi.boleh('KRU', 'tambah') ? '<button class="tbl tbl-utama" data-aksi="tambah">' + ikon('plus') + 'Tambah Kru</button>' : '') + '</div></div><div data-isi></div>';
       ctx.aksi.tampil = function (el) { var nq = Object.assign({}, q, { tampil: el.getAttribute('data-v') }); ctx.pergi(nq); };
       ctx.aksi.tambah = function () { Kru.formKru(); };

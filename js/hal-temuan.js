@@ -6,7 +6,7 @@ var Temuan = {
   /** Kolom tabel temuan (dipakai juga di profil kapal & dashboard). */
   kolom: function () {
     return [
-      { k: 'uraian', l: 'Temuan', f: function (t) { return '<span class="sel-utama">' + esc(t.uraian) + (t.jumlah_kejadian > 1 ? ' <span class="lencana lencana-ulang" title="Masalah yang sama tercatat ' + t.jumlah_kejadian + ' kali (inspeksi/laporan berbeda)">×' + t.jumlah_kejadian + '</span>' : '') + '</span><span class="sub">' + esc([t.temuan_id, t.komponen].filter(Boolean).join(' · ')) + '</span>'; } },
+      { k: 'uraian', l: 'Temuan', f: function (t) { return '<span class="sel-utama">' + esc(t.uraian) + (t.jumlah_kejadian > 1 ? ' <span class="lencana lencana-ulang" title="Masalah yang sama tercatat ' + t.jumlah_kejadian + ' kali (inspeksi/laporan berbeda)">×' + t.jumlah_kejadian + '</span>' : '') + (t.usulan_docking === 'YA' ? ' <span class="lencana lencana-dock" title="Diusulkan sebagai pekerjaan docking' + (t.pekerjaan_docking_id ? ' (sudah masuk daftar pekerjaan)' : '') + '">' + ikon('anchor', 'ik-s') + 'Docking</span>' : '') + '</span><span class="sub">' + esc([t.temuan_id, t.komponen].filter(Boolean).join(' · ')) + '</span>'; } },
       { k: 'nama_kapal', l: 'Kapal', f: function (t) { return esc(namaKapalPendek(t.nama_kapal)); } },
       { k: 'sumber', l: 'Sumber', f: function (t) { return esc(t.jenis_inspeksi ? (t.jenis_inspeksi === 'GI' ? 'GI' : t.jenis_inspeksi) : LABEL.sumber[t.sumber] || t.sumber) + (t.jenis_temuan === 'NC' ? ' <span class="lencana">NC</span>' : ''); } },
       { k: 'klasifikasi', l: 'Klasifikasi', nilai: function (t) { return { CRITICAL: 0, MAJOR: 1, MINOR: 2, OBSERVATION: 3 }[t.klasifikasi]; }, f: function (t) { return klas(t.klasifikasi); } },
@@ -126,7 +126,7 @@ var Temuan = {
         (t.alasan_klasifikasi ? '<p class="redup kecil" style="margin-top:-6px">Alasan klasifikasi: ' + esc(t.alasan_klasifikasi) + '</p>' : '') +
         '<div class="dl mb">' + dl.map(function (x) { return '<div><dt>' + x[0] + '</dt><dd>' + x[1] + '</dd></div>'; }).join('') + '</div>' +
         (d.inspeksi ? '<div class="kotak kotak-info mb">' + ikon('clipboard-check') + '<div class="isi-flex">Dari <a href="' + Inspeksi.href(d.inspeksi.inspeksi_id) + '">' + esc(LABEL.jenis_inspeksi[d.inspeksi.jenis] || d.inspeksi.jenis) + ' ' + tgl(d.inspeksi.tgl) + '</a>' + (t.item ? '<br><span class="kecil">Item ' + esc(t.item.no || t.item.kode) + ' · ' + esc(t.item.bagian) + ': ' + esc(t.item.uraian) + '</span>' : '') + '</div></div>' : '') +
-        (d.inventaris ? V21.kartuInvTemuan(d.inventaris, t, b) : '') +
+        (d.inventaris ? V21.kartuInvTemuan(d.inventaris, t, b) : '') + Temuan.kartuDocking(t, d, b) +
         (Object.keys(d.regulasi).length ? '<div class="fld mb"><label>Regulasi</label><div class="baris bungkus">' + Object.keys(d.regulasi).map(function (k) { var r = d.regulasi[k]; return '<span class="lencana" data-tip="' + esc(r.judul || '') + '">' + esc(r.nomor || k) + '</span>'; }).join('') + '</div></div>' : '') +
         ([['Penyebab', t.penyebab], ['Tindakan perbaikan', t.tindakan_perbaikan], ['Tindakan pencegahan', t.tindakan_pencegahan], ['Rekomendasi', t.rekomendasi]].filter(function (x) { return x[1]; }).map(function (x) { return '<div class="fld mb"><label>' + x[0] + '</label><p style="margin:0;white-space:pre-wrap">' + esc(x[1]) + '</p></div>'; }).join('')) +
         (foto.length ? '<div class="fld mb"><label>Foto temuan</label><div class="foto-item">' + foto.map(function (f, n) { return '<a href="#" class="bk" data-lihat-berkas="' + esc(f) + '">' + ikon('image', 'ik-s') + 'Foto ' + (n + 1) + '</a>'; }).join('') + '</div></div>' : '') +
@@ -158,6 +158,7 @@ var Temuan = {
       if (b.pengadaan && window.Inventaris) lain.push({ t: 'Ajukan kebutuhan pengadaan', ikon: 'send', fn: function () { Inventaris.formPengadaan({ kapal_id: t.kapal_id, sumber: 'TEMUAN', ref_id: t.temuan_id, uraian: 'Kebutuhan untuk perbaikan: ' + (t.komponen ? t.komponen + ' - ' : '') + t.uraian, prioritas: t.klasifikasi === 'CRITICAL' ? 'TINGGI' : 'SEDANG' }); } });
       if (b.inventaris) lain.push({ t: 'Perbarui peralatan di Inventaris', ikon: 'package', fn: function () { V21.perbaruiDariTemuan(t); } });
       if (b.taut_inventaris) lain.push({ t: d.inventaris && d.inventaris.inventaris_id ? 'Ganti tautan peralatan inventaris' : 'Tautkan ke peralatan inventaris', ikon: 'package', fn: function () { V21.tautkanInv(t); } });
+      if (b.usul_docking) lain.push({ t: t.usulan_docking === 'YA' ? 'Ubah usulan pekerjaan docking' : 'Usulkan pekerjaan docking', ikon: 'anchor', fn: function () { Temuan.usulDocking(t, d); } });
       if (b.ubah_status) lain.push({ t: 'Ubah batas waktu & status', ikon: 'calendar-clock', fn: function () { Temuan.ubahStatus(t, b); } });
       if (b.ubah) lain.push({ t: 'Ubah rincian', ikon: 'pencil', fn: function () { Temuan.form({ id: t.temuan_id, data: t }); } });
       if (b.klasifikasi) lain.push({ t: 'Ubah klasifikasi', ikon: 'flag', fn: function () { Temuan.ubahKlas(t); } });
@@ -175,9 +176,11 @@ var Temuan = {
       };
       rec.aksi.tindak = function () { Temuan.tindak(t); };
       rec.aksi.ubahStatus = function () { Temuan.ubahStatus(t, b); };
+      rec.aksi.usulDocking = function () { Temuan.usulDocking(t, d); };
+      rec.aksi.batalUsulDocking = function () { Temuan.batalUsulDocking(t); };
       rec.aksi.terima = function (el) { Temuan.verifikasi(t, 'TERIMA', el); };
       rec.aksi.tolak = function (el) { Temuan.verifikasi(t, 'TOLAK', el); };
-      rec.aksi.ekspor = function (el) { Ekspor.menu(el, function () { return Temuan.dok(d); }, { modul: 'TEMUAN', ref: t.temuan_id }); };
+      rec.aksi.ekspor = function (el) { Ekspor.menu(el, function () { return Temuan.dok(d); }, { modul: 'TEMUAN', ref: t.temuan_id, tambahan: [DefectList.butirMenu(function () { return [t.temuan_id]; })] }); };
     }).catch(function (er) { rec.setIsi(Kosong.html('circle-alert', 'Gagal memuat', esc(er.message))); });
     return rec;
   },
@@ -249,6 +252,44 @@ var Temuan = {
     };
     sel.addEventListener('change', atur); atur();
   },
+  /** v2.9: kartu usulan pekerjaan docking di detail temuan. */
+  kartuDocking: function (t, d, b) {
+    var dk = d.docking || {}, pk = dk.pekerjaan;
+    if (t.usulan_docking !== 'YA') return '';
+    return '<div class="kotak kotak-dock mb">' + ikon('anchor') + '<div class="isi-flex"><b>Usulan pekerjaan docking</b> · ' + esc((LABEL.kategori_pkd || {})[t.usulan_docking_kategori] || t.usulan_docking_kategori || '') +
+      '<div style="white-space:pre-wrap;margin:4px 0">' + esc(t.usulan_docking_uraian || t.uraian) + '</div>' +
+      '<div class="kecil redup">' + (pk ? 'Masuk daftar pekerjaan <a href="#/docking/' + encodeURIComponent(pk.docking_id) + '">' + esc(pk.docking_id) + '</a> (' + esc(pk.pekerjaan_id) + ' · ' + esc(LABEL.pekerjaan[pk.status] || pk.status) + (pk.progres ? ' · ' + esc(pk.progres) + '%' : '') + ')'
+        : 'Menunggu docking berikutnya' + (dk.tgl_docking_berikut ? ' (rencana ' + tgl(dk.tgl_docking_berikut) + ')' : '') + '. Otomatis tercentang saat docking kapal ini dibuat.') +
+        (t.usulan_docking_oleh ? ' · diusulkan ' + esc(t.usulan_docking_oleh) + (t.usulan_docking_pada ? ', ' + tgl(String(t.usulan_docking_pada).slice(0, 10)) : '') : '') + '</div>' +
+      (b.usul_docking ? '<div class="baris bungkus mt-s"><button class="tbl tbl-kecil" data-aksi="usulDocking">' + ikon('pencil', 'ik-s') + (pk ? 'Lihat / ubah' : 'Ubah usulan') + '</button>' + (!pk ? '<button class="tbl tbl-kecil tbl-hantu" data-aksi="batalUsulDocking">' + ikon('x', 'ik-s') + 'Batalkan usulan</button>' : '') + '</div>' : '') +
+      '</div></div>';
+  },
+  /** v2.9: usulkan temuan sebagai pekerjaan docking (kategori + uraian pekerjaan), langsung ke docking yang sedang direncanakan bila ada. */
+  usulDocking: function (t, d) {
+    var dk = d.docking || {}, terbuka = dk.terbuka || [], sudah = dk.pekerjaan, bolehDck = d.boleh && d.boleh.docking_ubah;
+    var opsiDck = [['', 'Docking berikutnya (belum dijadwalkan)']].concat(bolehDck && !sudah ? terbuka.map(function (x) { return [x.docking_id, x.docking_id + ' · ' + (LABEL.jenis_dck[x.jenis] || x.jenis) + ' · ' + x.galangan + ' · ' + (LABEL.docking[x.status] || x.status) + (x.tgl_rencana_naik ? ' · rencana ' + tgl(x.tgl_rencana_naik) : '')]; }) : []);
+    var kategori = Object.keys(dk.kategori || LABEL.kategori_pkd).map(function (k) { return [k, (dk.kategori || LABEL.kategori_pkd)[k]]; });
+    var rec = Laci.buka({ judul: t.usulan_docking === 'YA' ? 'Ubah usulan pekerjaan docking' : 'Usulkan pekerjaan docking', lebar: 'lebar', atas: '<span class="redup kecil">' + esc(t.temuan_id) + '</span>',
+      isi: '<div class="kotak kotak-info mb">' + ikon('anchor') + '<div>Untuk temuan yang baru bisa dikerjakan saat kapal naik dok. Usulan tercatat di riwayat dan ikut di ekspor Defect List (kolom Recommendation). ' +
+        (sudah ? 'Temuan ini sudah masuk pekerjaan docking <b>' + esc(sudah.docking_id) + '</b>; perubahan di sini hanya memperbarui catatan usulan.' : terbuka.length ? 'Kapal ini punya docking yang sedang direncanakan, jadi usulan bisa langsung dimasukkan ke daftar pekerjaannya.' : 'Belum ada docking terjadwal; usulan akan otomatis tercentang saat docking kapal ini dibuat.') + '</div></div>' +
+        '<form novalidate>' + Form.html([
+          { k: 'kategori', l: 'Kategori pekerjaan', t: 'pilih', w: 1, kosong: false, def: t.usulan_docking_kategori || 'LAINNYA', o: kategori },
+          { k: 'docking_id', l: 'Masukkan ke docking', t: 'pilih', kosong: false, def: '', o: opsiDck, atr: sudah ? ' disabled' : '', b: sudah ? 'Sudah di ' + sudah.docking_id + '.' : !bolehDck && terbuka.length ? 'Memasukkan langsung ke docking butuh hak ubah Docking.' : '' },
+          { k: 'uraian', l: 'Uraian pekerjaan docking', t: 'panjang', w: 1, penuh: 1, def: t.usulan_docking_uraian || [t.komponen, t.uraian].filter(Boolean).join(': '), p: 'mis. Ganti plat lambung frame 12–14 sisi kiri, ketebalan 8 mm' },
+          { k: 'sesuaikan_batas', l: '', t: 'cek', penuh: 1, teks: 'Sesuaikan batas waktu temuan ke tanggal docking' + (dk.tgl_docking_berikut ? ' (Docking Berikut ' + tgl(dk.tgl_docking_berikut) + ', atau rencana naik dok docking terpilih)' : ' (rencana naik dok docking terpilih, atau Docking Berikut di Data Kapal)') },
+          { k: 'catatan', l: 'Catatan (opsional)', t: 'panjang', penuh: 1 }
+        ], {}) + '</form>',
+      kaki: '<button class="tbl" data-aksi="tutup">Batal</button><button class="tbl tbl-utama" data-aksi="simpan">' + ikon('save') + 'Simpan usulan</button>',
+      aksi: { simpan: function (btn) {
+        var f = $('form', rec.el); if (!Form.cekWajib(f)) return; var x = Form.baca(f);
+        x.id = t.temuan_id; x.sesuaikan_batas = x.sesuaikan_batas === 'YA'; if (sudah) delete x.docking_id;
+        Temuan._tulis('temuan.usulDocking', x, x.docking_id ? 'Usulan masuk daftar pekerjaan docking ' + x.docking_id + '.' : 'Usulan pekerjaan docking tersimpan.', btn).catch(function (er) { if (!Form.galat(f, er)) Toast.galat(er); });
+      } } });
+  },
+  batalUsulDocking: function (t) {
+    Laci.konfirmasi({ judul: 'Batalkan usulan docking?', pesan: 'Temuan <b>' + esc(t.temuan_id) + '</b> tidak lagi diusulkan sebagai pekerjaan docking. Tercatat di Audit Log.', alasan: true, alasanWajib: true, ya: 'Batalkan usulan', bahaya: true })
+      .then(function (a) { if (!a) return; Temuan._tulis('temuan.usulDocking', { id: t.temuan_id, aksi: 'BATAL', alasan: a }, 'Usulan docking dibatalkan.').catch(Toast.galat.bind(Toast)); });
+  },
   ubahKlas: function (t) {
     var rec = Laci.buka({ judul: 'Ubah klasifikasi', atas: '<span class="redup kecil">' + esc(t.temuan_id) + '</span>',
       isi: '<p class="kecil redup">Batas waktu dihitung ulang sesuai klasifikasi baru (Pengaturan › BATAS_*).</p><form novalidate>' + Form.html([{ k: 'klasifikasi', l: 'Klasifikasi baru', t: 'pilih', w: 1, kosong: false, def: t.klasifikasi, o: opsiLabel('klasifikasi') }, { k: 'alasan', l: 'Alasan perubahan', t: 'panjang', w: 1, penuh: 1 }]) + '</form>',
@@ -262,7 +303,7 @@ var Temuan = {
   dok: function (d) {
     var t = d.temuan;
     return { judul: 'Temuan ' + t.temuan_id, sub: t.nama_kapal, nama: t.temuan_id, meta: [['Klasifikasi', LABEL.klasifikasi[t.klasifikasi]], ['Status', LABEL.temuan[t.status] || t.status], ['Batas waktu', t.batas_waktu || '–']],
-      bagian: [{ judul: 'Rincian', kv: [['Uraian', t.uraian], ['Kapal', t.nama_kapal], ['Sumber', t.jenis_inspeksi || LABEL.sumber[t.sumber]], ['Komponen', t.komponen], ['Kondisi', t.kondisi], ['Penyebab', t.penyebab], ['Tindakan perbaikan', t.tindakan_perbaikan], ['Tindakan pencegahan', t.tindakan_pencegahan], ['Rekomendasi', t.rekomendasi], ['PIC', t.pic], ['Pemeriksa', t.pemeriksa || ''], ['Ref. rekap', t.ref_asli || ''], ['Dicatat', String(t.dibuat_pada).slice(0, 10)], ['Ditutup', String(t.ditutup_pada || '').slice(0, 10)]].filter(function (x) { return x[0] !== 'Pemeriksa' && x[0] !== 'Ref. rekap' || x[1]; }) },
+      bagian: [{ judul: 'Rincian', kv: [['Uraian', t.uraian], ['Kapal', t.nama_kapal], ['Sumber', t.jenis_inspeksi || LABEL.sumber[t.sumber]], ['Komponen', t.komponen], ['Kondisi', t.kondisi], ['Penyebab', t.penyebab], ['Tindakan perbaikan', t.tindakan_perbaikan], ['Tindakan pencegahan', t.tindakan_pencegahan], ['Rekomendasi', t.rekomendasi], ['Usulan pekerjaan docking', t.usulan_docking === 'YA' ? ((LABEL.kategori_pkd || {})[t.usulan_docking_kategori] || '') + ': ' + (t.usulan_docking_uraian || '') : ''], ['PIC', t.pic], ['Pemeriksa', t.pemeriksa || ''], ['Ref. rekap', t.ref_asli || ''], ['Dicatat', String(t.dibuat_pada).slice(0, 10)], ['Ditutup', String(t.ditutup_pada || '').slice(0, 10)]].filter(function (x) { return x[0] !== 'Pemeriksa' && x[0] !== 'Ref. rekap' || x[1]; }) },
         { judul: 'Tindak lanjut', tabel: { kepala: ['Tanggal', 'Oleh', 'Uraian', 'Status', 'Verifikasi'], baris: d.tindak_lanjut.map(function (x) { return [x.tanggal, x.oleh_nama, x.uraian, LABEL.temuan[x.status_sesudah] || x.status_sesudah, x.hasil_verifikasi ? x.hasil_verifikasi + (x.catatan_verifikasi ? ': ' + x.catatan_verifikasi : '') : '']; }) } }] };
   }
 };
@@ -288,6 +329,7 @@ Router.daftar('temuan', {
           pilihFilter('klasifikasi', 'Klasifikasi', opsiLabel('klasifikasi'), q.klasifikasi) +
           pilihFilter('sumber', 'Sumber', [['KDK', 'Inspeksi Kondisi Kapal'], ['SPM', 'Pemeriksaan SPM'], ['VOTE', 'VOTE'], ['GI', 'General Inspection'], ['LAPORAN_KERUSAKAN', 'Laporan kerusakan'], ['SEA_TRIAL', 'Sea trial'], ['DOCKING', 'Docking'], ['AUDIT', 'Audit']], q.sumber) +
           '<label class="cek" style="align-self:end;padding-bottom:9px"><input type="checkbox" data-ubah="lewat"' + (q.lewat ? ' checked' : '') + '> Lewat batas</label>' +
+          '<label class="cek" style="align-self:end;padding-bottom:9px"><input type="checkbox" data-ubah="usulDock"' + (q.dock ? ' checked' : '') + '> Usulan docking (' + hitung(d.rows, function (r) { return r.usulan_docking === 'YA' && r.terbuka; }) + ')</label>' +
           cariFilter(q.q, 'Cari uraian / komponen / ID') + '<button class="tbl tbl-kecil" data-aksi="segarkan">' + ikon('refresh-cw', 'ik-s') + 'Segarkan</button></div>' +
         '<div class="kartu" data-tabel></div>';
       var saring = function () {
@@ -299,6 +341,7 @@ Router.daftar('temuan', {
           if (q.klasifikasi && r.klasifikasi !== q.klasifikasi) return false;
           if (q.sumber && (r.jenis_inspeksi || r.sumber) !== q.sumber) return false;
           if (q.lewat && !r.lewat) return false;
+          if (q.dock && r.usulan_docking !== 'YA') return false;
           if (q.k === 'critical' && !(r.terbuka && r.klasifikasi === 'CRITICAL')) return false;
           if (q.k === 'lewat' && !r.lewat) return false;
           if (q.k === 'verifikasi' && r.status !== 'PENDING_VERIFICATION') return false;
@@ -312,6 +355,7 @@ Router.daftar('temuan', {
       var ubahQ = function (p) { gantiQ(ctx, Object.assign({}, q, p)); q = ctx.q; if (!q.status) q.status = 'TERBUKA'; };
       ctx.aksi.saring = function (el) { var p = {}; p[el.name] = el.value; ubahQ(p); tabel.set(saring()); };
       ctx.aksi.lewat = function (el) { ubahQ({ lewat: el.checked ? '1' : '' }); tabel.set(saring()); };
+      ctx.aksi.usulDock = function (el) { ubahQ({ dock: el.checked ? '1' : '' }); tabel.set(saring()); };
       ctx.aksi.cari = debounce(function (el) { ubahQ({ q: el.value }); tabel.set(saring()); }, 160);
       ctx.aksi.kpi = function (el) { var v = el.getAttribute('data-v'); ubahQ({ k: q.k === v ? '' : v, status: q.k === v ? q.status : 'TERBUKA' }); ctx.muatUlang(); };
       ctx.aksi.baru = function () { Temuan.form({ kapal_id: q.kapal_id }); };
@@ -321,9 +365,9 @@ Router.daftar('temuan', {
         Ekspor.menu(el, function () {
           var rows = saring();
           return { judul: 'Defect List / Daftar Temuan', lanskap: true, nama: 'Temuan_' + hariIni(), meta: [['Per tanggal', tgl(d.hari, true)], ['Jumlah', rows.length], ['Terbuka (semua)', R.terbuka], ['Lewat batas', R.lewat]],
-            bagian: [{ judul: 'Temuan', waMaks: 40, tabel: { kepala: ['ID', 'Kapal', 'Sumber', 'Uraian', 'Komponen', 'Klasifikasi', 'Tercatat (x)', 'Batas waktu', 'Sisa hari', 'Status', 'PIC'],
-              baris: rows.map(function (t) { return [t.temuan_id, t.nama_kapal, t.jenis_inspeksi || LABEL.sumber[t.sumber] || t.sumber, t.uraian, t.komponen, LABEL.klasifikasi[t.klasifikasi], t.jumlah_kejadian || 1, t.batas_waktu, t.sisa == null ? '' : t.sisa, LABEL.temuan[t.status] || t.status, t.pic]; }) } }] };
-        }, { modul: 'TEMUAN' });
+            bagian: [{ judul: 'Temuan', waMaks: 40, tabel: { kepala: ['ID', 'Kapal', 'Sumber', 'Uraian', 'Komponen', 'Klasifikasi', 'Tercatat (x)', 'Batas waktu', 'Sisa hari', 'Status', 'PIC', 'Usulan docking'],
+              baris: rows.map(function (t) { return [t.temuan_id, t.nama_kapal, t.jenis_inspeksi || LABEL.sumber[t.sumber] || t.sumber, t.uraian, t.komponen, LABEL.klasifikasi[t.klasifikasi], t.jumlah_kejadian || 1, t.batas_waktu, t.sisa == null ? '' : t.sisa, LABEL.temuan[t.status] || t.status, t.pic, t.usulan_docking === 'YA' ? 'Ya' : '']; }) } }] };
+        }, { modul: 'TEMUAN', tambahan: [DefectList.butirMenu(function () { return saring().map(function (t) { return t.temuan_id; }); })] });
       };
     });
   }

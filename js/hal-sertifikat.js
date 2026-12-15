@@ -3,7 +3,7 @@
 'use strict';
 var Sertifikat = {
   kat: function (kode) { return Sesi.peta.katKapal[kode] || {}; },
-  kelompok: function (s) { return s === 'VALID' || s === 'PERMANEN' ? 'VALID' : s === 'AKAN_KEDALUWARSA' ? 'AKAN' : s === 'KEDALUWARSA' || s === 'BELUM_ADA' ? 'KEDALUWARSA' : 'LAIN'; },
+  kelompok: function (s) { return s === 'VALID' || s === 'PERMANEN' ? 'VALID' : s === 'AKAN_KEDALUWARSA' ? 'AKAN' : s === 'KEDALUWARSA' ? 'KEDALUWARSA' : s === 'BELUM_ADA' ? 'BELUM_ADA' : 'LAIN'; },
   RIWAYAT: ['sertifikat.list', { riwayat: 1 }],
 
   /** Formulir. o: { kapal_id, kode_jenis, id, mode: 'UBAH'|'PERPANJANG', data } */
@@ -159,13 +159,14 @@ var HalSertifikat = {
       ctx.el.innerHTML = '<div class="kepala-hal"><div><h1>Sertifikat Kapal</h1><p>Masa berlaku seluruh sertifikat dan dokumen kapal. Klik sel atau baris untuk detail.</p></div><div class="baris bungkus">' +
         '<div class="segmen"><button data-aksi="tampil" data-v="matriks" class="' + (tampil === 'matriks' ? 'aktif' : '') + '">' + ikon('layout-grid', 'ik-s') + 'Matriks</button><button data-aksi="tampil" data-v="tabel" class="' + (tampil === 'tabel' ? 'aktif' : '') + '">' + ikon('table', 'ik-s') + 'Tabel</button></div>' +
         '<button class="tbl" data-aksi="ekspor">' + ikon('download') + 'Ekspor</button>' +
+        (bolehTambah || Sesi.boleh('SERTIFIKAT', 'ubah') ? '<a class="tbl" href="#/impor-berkas?jenis=KAPAL" title="Masukkan banyak scan sertifikat dari folder laptop">' + ikon('folder-up') + 'Impor berkas</a>' : '') +
         (bolehTambah ? '<button class="tbl tbl-utama" data-aksi="tambah">' + ikon('plus') + 'Tambah Sertifikat</button>' : '') + '</div></div>' +
-        '<div class="grid g4 kpi-grid mb">' + kpi('VALID', 'Valid', 'laik', d.ringkas.VALID) + kpi('AKAN', 'Akan Kedaluwarsa', 'syarat', d.ringkas.AKAN) + kpi('KEDALUWARSA', 'Kedaluwarsa / Belum Ada', 'tidak', d.ringkas.KEDALUWARSA) + kpi('LAIN', 'Lainnya', '', d.ringkas.LAIN) + '</div>' +
+        '<div class="grid g5 kpi-grid mb">' + kpi('VALID', 'Valid', 'laik', d.ringkas.VALID) + kpi('AKAN', 'Akan Kedaluwarsa', 'syarat', d.ringkas.AKAN) + kpi('KEDALUWARSA', 'Kedaluwarsa', 'tidak', d.ringkas.KEDALUWARSA) + kpi('BELUM_ADA', 'Belum Ada', 'blm', d.ringkas.BELUM_ADA || 0) + kpi('LAIN', 'Lainnya', '', d.ringkas.LAIN) + '</div>' +
         '<div class="kartu filter-bar mb">' +
           (b.cabang.length > 1 ? pilihFilter('cabang_id', 'Cabang', b.cabang.map(function (c) { return [c.id, c.nama]; }), q.cabang_id) : '') +
           (b.kapal.length > 1 ? pilihFilter('kapal_id', 'Kapal', opsiKapal(), q.kapal_id) : '') +
           pilihFilter('kategori', 'Kategori', kategori, q.kategori) +
-          pilihFilter('status', 'Status', [['VALID', 'Valid / permanen'], ['AKAN', 'Akan kedaluwarsa'], ['KEDALUWARSA', 'Kedaluwarsa / belum ada'], ['LAIN', 'Lainnya']], q.status) +
+          pilihFilter('status', 'Status', [['VALID', 'Valid / permanen'], ['AKAN', 'Akan kedaluwarsa'], ['KEDALUWARSA', 'Kedaluwarsa'], ['BELUM_ADA', 'Belum ada (wajib)'], ['LAIN', 'Lainnya']], q.status) +
           pilihFilter('pita', 'Sisa hari', [['30', '≤ 30 hari'], ['14', '≤ 14 hari'], ['7', '≤ 7 hari']], q.pita) +
           '<div class="fld"><label>Berakhir pada bulan</label><input class="in" type="month" name="bulan" value="' + esc(q.bulan || '') + '" data-ubah="saring"></div>' +
           (q.bulan ? '<button class="tbl tbl-kecil" data-aksi="rekapBulan" title="Rekap sertifikat kapal yang berakhir bulan ini, kirim ke email & WhatsApp">' + ikon('send', 'ik-s') + 'Rekap ' + esc(V21.namaBulan(q.bulan)) + '</button>' : '') +
@@ -245,7 +246,7 @@ var HalSertifikat = {
             // WhatsApp: format rekap per wilayah (Ambon/Tual) untuk bulan filter "Berakhir pada bulan" (kosong = bulan berjalan)
             teksWA: function () { return Q('sertifikat.teksWa', { bulan: q.bulan || hariIni().slice(0, 7), kapal_id: q.kapal_id || '', cabang_id: q.cabang_id || '', kategori: q.kategori || '' }, { paksa: true }).then(function (r) { return r.teks; }); },
             meta: [['Per tanggal', tgl(d.hari, true)], ['Jumlah baris', rows.length], ['Filter', [q.kapal_id ? Sesi.namaKapal(q.kapal_id) : '', q.kategori ? KATEGORI[q.kategori] || q.kategori : '', q.status || '', q.pita ? '≤ ' + q.pita + ' hari' : '', q.bulan ? 'berakhir ' + V21.namaBulan(q.bulan) : ''].filter(Boolean).join(', ') || 'Semua']],
-            bagian: [{ judul: 'Ringkasan', kv: [['Valid', d.ringkas.VALID], ['Akan kedaluwarsa', d.ringkas.AKAN], ['Kedaluwarsa / belum ada', d.ringkas.KEDALUWARSA], ['Lainnya', d.ringkas.LAIN]] },
+            bagian: [{ judul: 'Ringkasan', kv: [['Valid', d.ringkas.VALID], ['Akan kedaluwarsa', d.ringkas.AKAN], ['Kedaluwarsa', d.ringkas.KEDALUWARSA], ['Belum ada', d.ringkas.BELUM_ADA || 0], ['Lainnya', d.ringkas.LAIN]] },
               { judul: 'Daftar sertifikat', waMaks: 40, tabel: { kepala: ['Kapal', 'Sertifikat', 'Kategori', 'Nomor', 'Berlaku s.d.', 'Sisa hari', 'Status'],
                 baris: rows.map(function (r) { return [r.nama_kapal, r.nama_jenis, KATEGORI[r.kategori] || r.kategori, r.nomor, r.tgl, r.sisa == null ? '' : r.sisa, LABEL.dokumen[r.status] || r.status]; }) } }] };
         }, { modul: 'SERTIFIKAT' });

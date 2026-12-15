@@ -102,10 +102,11 @@ var Dash = {
       '<div class="grid g4 kpi-grid mb">' + kpi(k.total_kapal, 'Total Kapal', '', '#/kapal' + kq({})) + kpi(k.laik, 'Laik', 'laik', '#/kapal' + kq({ status: 'LAIK' })) +
       kpi(k.bersyarat, 'Laik Bersyarat', 'syarat', '#/kapal' + kq({ status: 'BERSYARAT' })) + kpi(k.tidak_laik, 'Tidak Laik', 'tidak', '#/kapal' + kq({ status: 'TIDAK_LAIK' })) + '</div>' +
       '<div class="chips mb">' + chip(k.sert_valid, 'Sertifikat Valid', '', '#/sertifikat?tampil=tabel&status=VALID') + chip(k.sert_akan, 'Sertifikat Akan Kedaluwarsa', 'c-syarat', '#/sertifikat?tampil=tabel&status=AKAN') +
-      chip(k.sert_kedaluwarsa, 'Sertifikat Kedaluwarsa', 'c-tidak', '#/sertifikat?tampil=tabel&status=KEDALUWARSA') + chip(k.dok_kru_akan, 'Dokumen Kru Akan Kedaluwarsa', 'c-syarat', '#/dashboard?tab=sertikru') +
-      chip(k.dok_kru_kedaluwarsa, 'Dokumen Kru Kedaluwarsa/Belum Ada', 'c-tidak', '#/dashboard?tab=sertikru') + chip(k.temuan_terbuka, 'Temuan Terbuka', 'c-tidak', '#/temuan?status=TERBUKA') +
+      chip(k.sert_kedaluwarsa, 'Sertifikat Kedaluwarsa', 'c-tidak', '#/sertifikat?tampil=tabel&status=KEDALUWARSA') + chip(k.sert_belum_ada || 0, 'Sertifikat Belum Ada', 'c-blm', '#/sertifikat?tampil=tabel&status=BELUM_ADA') + chip(k.dok_kru_akan, 'Dokumen Kru Akan Kedaluwarsa', 'c-syarat', '#/dashboard?tab=sertikru') +
+      chip(k.dok_kru_kedaluwarsa, 'Dokumen Kru Kedaluwarsa', 'c-tidak', '#/kru?tampil=matriks&stdok=KEDALUWARSA') + chip(k.dok_kru_belum_ada || 0, 'Dokumen Kru Belum Ada', 'c-blm', '#/kru?tampil=matriks&stdok=BELUM_ADA') + chip(k.temuan_terbuka, 'Temuan Terbuka', 'c-tidak', '#/temuan?status=TERBUKA') +
       chip(k.temuan_lewat, 'Temuan Lewat Batas', 'c-tidak', '#/temuan?lewat=1') + chip(k.temuan_selesai, 'Temuan Selesai', '', '#/temuan?status=CLOSED') +
       chip(k.kapal_docking_rusak, 'Kapal Docking/Rusak', 'c-biru', '#/kapal?operasi=DOCKING') + chip(k.kapal_beroperasi, 'Kapal Beroperasi', '', '#/kapal?operasi=BEROPERASI') + '</div>' +
+      (d.persen ? Dash.kartuPersen(d.persen, ctx) : '') +
       '<div class="grid g-utama">' +
         '<div class="kolom gap-l">' +
           '<section class="kartu"><div class="kartu-kepala"><h3>' + ikon('ship') + 'Status Armada</h3><a class="tebal kecil" href="#/kapal' + kq({}) + '">Lihat semua kapal ' + ikon('arrow-right', 'ik-s') + '</a></div>' +
@@ -125,6 +126,84 @@ var Dash = {
       '</div>';
     ctx.aksi.tambahTemuan = function () { Temuan.form(); };
     return h;
+  },
+  /** v2.9: kartu Persentase Armada — 6 cincin (temuan selesai, sertifikat berlaku, dokumen kru berlaku, BBM, air tawar, pelumas). */
+  warnaPersen: function (p, cairan, ambang) {
+    if (p == null) return WARNA.status.LAIN;
+    if (cairan) return p < ambang ? WARNA.status.KEDALUWARSA : p < ambang * 2 ? WARNA.status.AKAN : '#2F63B5';
+    return p >= 90 ? WARNA.status.VALID : p >= 75 ? WARNA.status.AKAN : WARNA.status.KEDALUWARSA;
+  },
+  cincin: function (p, warna) {
+    var r = 30, c = 2 * Math.PI * r, d = p == null ? 0 : Math.max(0, Math.min(100, p)) / 100 * c;
+    return '<svg class="cincin" viewBox="0 0 76 76" aria-hidden="true"><circle cx="38" cy="38" r="' + r + '" fill="none" stroke="' + WARNA.grid + '" stroke-width="9"/>' +
+      (d ? '<circle cx="38" cy="38" r="' + r + '" fill="none" stroke="' + warna + '" stroke-width="9" stroke-linecap="round" stroke-dasharray="' + d.toFixed(2) + ' ' + (c - d).toFixed(2) + '" transform="rotate(-90 38 38)"/>' : '') + '</svg>';
+  },
+  kartuPersen: function (P, ctx) {
+    var amb = P.ambang_rob || 25, liter = function (v) { return v == null ? '–' : angka(v, 0) + ' L'; };
+    var ubin = function (o) {
+      var w = Dash.warnaPersen(o.p, o.cairan, amb);
+      return '<a class="persen-ubin" href="' + o.href + '"' + (o.aksi ? ' data-aksi="' + o.aksi + '"' : '') + ' title="' + esc(o.tip || '') + '">' + Dash.cincin(o.p, w) +
+        '<div class="isi-flex"><span class="persen-lbl">' + ikon(o.ik, 'ik-s') + esc(o.l) + '</span><b style="color:' + (o.p == null ? 'var(--taupe)' : w) + '">' + (o.p == null ? '–' : angka(o.p, o.p % 1 ? 1 : 0) + '%') + '</b>' +
+        '<small>' + o.sub + '</small>' + (o.peringatan ? '<small class="persen-awas">' + o.peringatan + '</small>' : '') + '</div></a>';
+    };
+    var t = P.temuan || {}, s = P.sertifikat || {}, k = P.dokumen_kru || {};
+    var dokSub = function (x, kata) { return x.total ? angka(x.berlaku) + ' dari ' + angka(x.total) + ' ' + kata + ' berlaku' : 'Belum ada data'; };
+    var dokAwas = function (x) { return [x.kedaluwarsa ? x.kedaluwarsa + ' kedaluwarsa' : '', x.belum_ada ? x.belum_ada + ' belum ada' : ''].filter(Boolean).join(' · '); };
+    var cair = function (key, l, ik) {
+      var c = P[key];
+      if (!c) return ubin({ l: l, ik: ik, p: null, cairan: true, href: '#', aksi: 'rincianCairan', sub: 'Belum ada data' });
+      var sub = c.total_kap ? liter(c.total_rob) + ' dari ' + liter(c.total_kap) + ' · ' + c.kapal_data + '/' + c.kapal.length + ' kapal' : c.kapal_kap ? 'Belum ada ROB tercatat' : 'Isi kapasitas tangki di Data Kapal';
+      var awas = [c.rendah ? c.rendah + ' kapal < ' + amb + '%' : '', c.kapal_basi ? c.kapal_basi + ' data > ' + (P.basi_hari || 7) + ' hari' : ''].filter(Boolean).join(' · ');
+      return ubin({ l: l, ik: ik, p: c.persen, cairan: true, href: '#', aksi: 'rincianCairan', sub: sub, peringatan: awas, tip: 'Persentase = total ROB terakhir ÷ total kapasitas tangki kapal yang terdata. Klik untuk rincian per kapal.' });
+    };
+    ctx.aksi.rincianCairan = function () { Dash.rincianCairan(P); };
+    ctx.aksi.catatRob = function () { Dash.formRob(P); };
+    return '<section class="kartu mb"><div class="kartu-kepala" style="flex-wrap:wrap"><h3>' + ikon('gauge') + 'Persentase Armada</h3><div class="baris bungkus">' +
+      '<button class="tbl tbl-kecil" data-aksi="rincianCairan">' + ikon('table', 'ik-s') + 'Rincian tangki per kapal</button>' +
+      (P.boleh_rob ? '<button class="tbl tbl-kecil" data-aksi="catatRob">' + ikon('plus', 'ik-s') + 'Catat ROB</button>' : '') + '</div></div>' +
+      '<div class="kartu-isi"><div class="grid g6 persen-grid">' +
+        ubin({ l: 'Temuan selesai', ik: 'clipboard-check', p: t.persen, href: '#/temuan', sub: t.total ? angka(t.selesai) + ' dari ' + angka(t.total) + ' temuan' : 'Belum ada temuan', peringatan: t.lewat ? t.lewat + ' lewat batas' : '', tip: 'Temuan Close ÷ semua temuan (tidak termasuk yang dibatalkan).' }) +
+        ubin({ l: 'Sertifikat kapal', ik: 'badge-check', p: s.persen, href: '#/sertifikat?tampil=tabel', sub: dokSub(s, 'sertifikat'), peringatan: dokAwas(s), tip: 'Valid + akan kedaluwarsa ÷ semua sertifikat wajib/tercatat (kecuali Tidak Berlaku).' }) +
+        ubin({ l: 'Dokumen kru', ik: 'users', p: k.persen, href: '#/dashboard?tab=sertikru&jenis=kru', sub: dokSub(k, 'dokumen'), peringatan: dokAwas(k), tip: 'Dokumen wajib kru on board yang masih berlaku ÷ semua dokumen wajib.' }) +
+        cair('bbm', 'Bahan bakar (BBM)', 'fuel') + cair('air', 'Air tawar', 'droplet') + cair('pelumas', 'Minyak pelumas', 'oil-can') +
+      '</div><p class="redup kecil mt-s">Tangki = ROB terakhir tiap kapal ÷ kapasitas tangki (Data Kapal › Tangki). Merah bila &lt; ' + amb + '%, data ROB dianggap lama bila lebih dari ' + (P.basi_hari || 7) + ' hari.</p></div></section>';
+  },
+  rincianCairan: function (P) {
+    var jenis = [['bbm', 'BBM'], ['air', 'Air tawar'], ['pelumas', 'Pelumas']], amb = P.ambang_rob || 25, peta = {};
+    jenis.forEach(function (j) { ((P[j[0]] || {}).kapal || []).forEach(function (r) { (peta[r.kapal_id] = peta[r.kapal_id] || { nama: r.nama_kapal })[j[0]] = r; }); });
+    var ids = Object.keys(peta).sort(function (a, b) { return String(peta[a].nama).localeCompare(String(peta[b].nama)); });
+    var sel = function (r) {
+      if (!r) return '<td>–</td>';
+      var w = Dash.warnaPersen(r.persen, true, amb);
+      return '<td data-l="">' + (r.persen != null ? '<div class="baris-antara kecil"><b style="color:' + w + '">' + angka(r.persen, r.persen % 1 ? 1 : 0) + '%</b><span class="redup">' + angka(r.rob, 0) + ' / ' + angka(r.kapasitas, 0) + ' L</span></div><div class="bar mt-s"><i style="width:' + Math.min(100, r.persen) + '%;background:' + w + '"></i></div>'
+        : '<span class="redup kecil">' + (r.rob != null ? angka(r.rob, 0) + ' L · kapasitas belum diisi' : r.kapasitas != null ? 'Belum ada ROB' : 'Belum ada data') + '</span>') +
+        (r.tanggal ? '<span class="sub' + (r.basi ? '" style="color:var(--brick)' : '') + '">' + tgl(r.tanggal) + (r.basi ? ' · lama' : '') + '</span>' : '') + '</td>';
+    };
+    Laci.buka({ judul: 'Isi tangki per kapal', lebar: 'lebar', isi: '<div class="tabel-wadah"><table class="tb tb-padat kartu-m"><thead><tr><th>Kapal</th><th>BBM</th><th>Air tawar</th><th>Minyak pelumas</th></tr></thead><tbody>' +
+      (ids.map(function (id) { var x = peta[id]; return '<tr><td data-l="Kapal"><b>' + esc(x.nama) + '</b></td>' + sel(x.bbm) + sel(x.air) + sel(x.pelumas) + '</tr>'; }).join('') || '<tr><td colspan="4" class="redup">Belum ada kapal.</td></tr>') +
+      '</tbody></table></div><p class="redup kecil mt-s">Sumber: data Operasional & BBM (sinkron aplikasi operasional) dan catatan ROB manual. Kapasitas tangki diisi di Data Kapal › Tangki.</p>',
+      kaki: (P.boleh_rob ? '<button class="tbl" data-aksi="rob">' + ikon('plus') + 'Catat ROB</button>' : '') + '<button class="tbl tbl-utama" data-aksi="tutup">Tutup</button>',
+      aksi: { rob: function () { Dash.formRob(P); } } });
+  },
+  formRob: function (P) {
+    var kapal = Sesi.boot.kapal.map(function (k) { return [k.kapal_id, k.nama_kapal]; });
+    var rec = Laci.buka({ judul: 'Catat ROB tangki', isi: '<div class="kotak kotak-info mb">' + ikon('info') + '<div>Untuk hasil sounding harian bila aplikasi operasional belum mengirim angka air tawar atau minyak pelumas. Mencatat ulang kapal dan tanggal yang sama akan memperbarui catatan itu.</div></div>' +
+      '<form novalidate>' + Form.html([
+        { k: 'kapal_id', l: 'Kapal', t: 'pilih', w: 1, o: kapal, def: kapal.length === 1 ? kapal[0][0] : '' },
+        { k: 'tanggal', l: 'Tanggal sounding', t: 'tanggal', w: 1, def: hariIni() },
+        { k: 'grup1', l: 'Sisa di tangki (ROB, liter)', t: 'grup' },
+        { k: 'rob_akhir_liter', l: 'BBM', t: 'angka', p: 'liter' },
+        { k: 'air_tawar_rob_akhir', l: 'Air tawar', t: 'angka', p: 'liter' },
+        { k: 'pelumas_rob_akhir', l: 'Minyak pelumas', t: 'angka', p: 'liter' },
+        { k: 'grup2', l: 'Pengisian hari itu (opsional, liter)', t: 'grup' },
+        { k: 'bunker_liter', l: 'Bunker BBM', t: 'angka' }, { k: 'air_tawar_isi', l: 'Isi air tawar', t: 'angka' }, { k: 'pelumas_isi', l: 'Isi pelumas', t: 'angka' },
+        { k: 'catatan', l: 'Catatan', t: 'panjang', penuh: 1 }
+      ]) + '</form>',
+      kaki: '<button class="tbl" data-aksi="tutup">Batal</button><button class="tbl tbl-utama" data-aksi="simpan">' + ikon('save') + 'Simpan</button>',
+      aksi: { simpan: function (btn) {
+        var f = $('form', rec.el); if (!Form.cekWajib(f)) return; var x = Form.baca(f);
+        sibuk(btn, T('ops.catatRob', x)).then(function () { Laci.tutupSemua(); Toast.ok('ROB tercatat.'); segarkanHalaman(); }).catch(function (er) { if (!Form.galat(f, er)) Toast.galat(er); });
+      } } });
   },
   specTemuan: function (rows) {
     return { rows: rows, kolom: [
@@ -150,7 +229,7 @@ var Dash = {
 
   sertikru: function (d, ctx) {
     var dS = d.donut_sertifikat, dK = d.donut_kru, W = WARNA.status;
-    var seg = function (x) { return [{ l: 'Valid', v: x.VALID, w: W.VALID }, { l: 'Akan kedaluwarsa', v: x.AKAN, w: W.AKAN }, { l: 'Kedaluwarsa / belum ada', v: x.KEDALUWARSA, w: W.KEDALUWARSA }, { l: 'Lainnya', v: x.LAIN, w: W.LAIN }]; };
+    var seg = function (x) { return [{ l: 'Valid', v: x.VALID, w: W.VALID }, { l: 'Akan kedaluwarsa', v: x.AKAN, w: W.AKAN }, { l: 'Kedaluwarsa', v: x.KEDALUWARSA, w: W.KEDALUWARSA }, { l: 'Belum ada', v: x.BELUM_ADA || 0, w: W.BELUM_ADA }, { l: 'Lainnya', v: x.LAIN, w: W.LAIN }]; };
     var pitaH = d.pita_hari || [60, 30, 14, 7];
     // v2.3: filter jenis dokumen (Semua / Sertifikat kapal / Dokumen kru) + ekspor
     var jenis = ({ kapal: 'kapal', kru: 'kru' })[ctx.q.jenis] || '', adaKapal = jenis !== 'kru', adaKru = jenis !== 'kapal';
@@ -192,9 +271,9 @@ var Dash = {
   dokSertikru: function (L, jenis, q) {
     var lbl = function (s) { return LABEL.dokumen[s] || s || ''; }, sisa = function (v) { return v == null ? '' : v; };
     var cak = q.kapal_id ? (Sesi.peta.kapal[q.kapal_id] || {}).nama_kapal || q.kapal_id : q.cabang_id ? 'Cabang ' + ((Sesi.peta.cabang[q.cabang_id] || {}).nama || q.cabang_id) : q.regional_id ? 'Regional ' + q.regional_id : 'Semua kapal';
-    var ring = function (x) { return [x.VALID, x.AKAN, x.KEDALUWARSA, x.LAIN]; };
+    var ring = function (x) { return [x.VALID, x.AKAN, x.KEDALUWARSA, x.BELUM_ADA || 0, x.LAIN]; };
     var judulJ = jenis === 'kapal' ? 'Sertifikat Kapal' : jenis === 'kru' ? 'Dokumen Kru' : 'Sertifikat Kapal & Dokumen Kru';
-    var bagian = [{ judul: 'Ringkasan', tabel: { kepala: ['Kelompok', 'Valid', 'Akan kedaluwarsa', 'Kedaluwarsa / belum ada', 'Lainnya'],
+    var bagian = [{ judul: 'Ringkasan', tabel: { kepala: ['Kelompok', 'Valid', 'Akan kedaluwarsa', 'Kedaluwarsa', 'Belum ada', 'Lainnya'],
       baris: [].concat(jenis !== 'kru' ? [['Sertifikat kapal'].concat(ring(L.donut_sertifikat))] : [], jenis !== 'kapal' ? [['Dokumen kru (wajib)'].concat(ring(L.donut_kru))] : []) } }];
     if (jenis !== 'kru') bagian.push({ judul: 'Sertifikat Kapal', waMaks: 40, tabel: { kepala: ['Kapal', 'Kode', 'Sertifikat', 'Nomor', 'Berakhir', 'Sisa (hari)', 'Status'],
       baris: L.daftar_kapal.map(function (r) { return [r.nama_kapal, r.kode, r.nama, r.nomor, r.tgl ? tgl(r.tgl) : '', sisa(r.sisa), lbl(r.status)]; }) } });

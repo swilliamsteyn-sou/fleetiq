@@ -115,6 +115,7 @@ var Shell = {
       if (Sesi.boleh('SERTIFIKAT', 'tambah')) it.push({ t: 'Sertifikat kapal', ikon: 'badge-check', fn: function () { Sertifikat.form(); } });
       if (Sesi.boleh('KRU', 'tambah')) it.push({ t: 'Kru', ikon: 'users', fn: function () { Kru.formKru(); } });
       if (Sesi.boleh('BUKU_PELAUT', 'tambah')) it.push({ t: 'Buku pelaut', ikon: 'book-user', fn: function () { Buku.form(); } });
+      if (Sesi.boleh('SERTIFIKAT', 'tambah') || Sesi.boleh('SERTIFIKAT', 'ubah') || Sesi.boleh('KRU', 'tambah') || Sesi.boleh('KRU', 'ubah')) it.push({ t: 'Impor berkas massal', ikon: 'folder-up', fn: function () { location.hash = '#/impor-berkas'; } });
       if (Sesi.boleh('TEMUAN', 'tambah')) it.push({ t: 'Temuan / laporan kerusakan', ikon: 'triangle-alert', fn: function () { Temuan.form(); } });
       if (Sesi.boleh('PERAWATAN', 'tambah') && window.Perawatan) it.push({ t: 'Perbaikan / kerusakan', ikon: 'wrench', fn: function () { Perawatan.formPerbaikan({}); } });
       if (Sesi.boleh('INVENTARIS', 'tambah') && window.Inventaris) it.push({ t: 'Peralatan inventaris', ikon: 'package', fn: function () { Inventaris.form({}); } });

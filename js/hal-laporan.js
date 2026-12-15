@@ -3,8 +3,8 @@
  * ubah filter = 0 panggilan. Hanya periode Kepatuhan Tindak Lanjut dan kapal Riwayat Kapal yang dihitung server. */
 'use strict';
 var Laporan = {
-  OPSI_GRUP: [['VALID', 'Valid / permanen'], ['AKAN', 'Akan kedaluwarsa'], ['KEDALUWARSA', 'Kedaluwarsa / belum ada'], ['LAIN', 'Lainnya']],
-  grup: function (s) { return s === 'VALID' || s === 'PERMANEN' ? 'VALID' : s === 'AKAN_KEDALUWARSA' ? 'AKAN' : s === 'KEDALUWARSA' || s === 'BELUM_ADA' ? 'KEDALUWARSA' : 'LAIN'; },
+  OPSI_GRUP: [['VALID', 'Valid / permanen'], ['AKAN', 'Akan kedaluwarsa'], ['KEDALUWARSA', 'Kedaluwarsa'], ['BELUM_ADA', 'Belum ada'], ['LAIN', 'Lainnya']],
+  grup: function (s) { return s === 'VALID' || s === 'PERMANEN' ? 'VALID' : s === 'AKAN_KEDALUWARSA' ? 'AKAN' : s === 'KEDALUWARSA' ? 'KEDALUWARSA' : s === 'BELUM_ADA' ? 'BELUM_ADA' : 'LAIN'; },
   lolosKapal: function (kid, q) {
     if (q.kapal_id && kid !== q.kapal_id) return false;
     if (!q.cabang_id && !q.regional_id) return true;
@@ -15,7 +15,7 @@ var Laporan = {
   },
   periode: function (t, q) { t = String(t || '').slice(0, 10); if (q.dari && (!t || t < q.dari)) return false; if (q.sampai && (!t || t > q.sampai)) return false; return true; },
   sisaHtml: function (v) { return v == null || v === '' ? '<span class="redup">–</span>' : '<span style="color:' + (v < 0 ? 'var(--brick)' : v <= 30 ? '#8a6a10' : 'inherit') + '">' + angka(v, 0) + '</span>'; },
-  hitungGrup: function (rows) { var o = { VALID: 0, AKAN: 0, KEDALUWARSA: 0, LAIN: 0 }; rows.forEach(function (r) { o[Laporan.grup(r.status)]++; }); return o; },
+  hitungGrup: function (rows) { var o = { VALID: 0, AKAN: 0, KEDALUWARSA: 0, BELUM_ADA: 0, LAIN: 0 }; rows.forEach(function (r) { o[Laporan.grup(r.status)]++; }); return o; },
 
   /** Definisi laporan. kolom: { k, l, f (html), x (nilai ekspor), kls, nilai (urut) }. */
   J: {
@@ -24,7 +24,7 @@ var Laporan = {
       filter: function (q) { return [pilihFilter('status', 'Status', Laporan.OPSI_GRUP, q.status), pilihFilter('kategori', 'Kategori', Object.keys(KATEGORI).filter(function (k) { return Sesi.boot.katalog_kapal.some(function (x) { return x.kategori === k; }); }).map(function (k) { return [k, KATEGORI[k]]; }), q.kategori),
         '<label class="cek" style="align-self:end;padding-bottom:9px"><input type="checkbox" name="wajib" data-ubah="cek"' + (q.wajib ? ' checked' : '') + '> Wajib saja</label>']; },
       baris: function (d, q) { return d.rows.filter(function (r) { return Laporan.lolosKapal(r.kapal_id, q) && (!q.status || Laporan.grup(r.status) === q.status) && (!q.kategori || (Sesi.peta.katKapal[r.kode] || {}).kategori === q.kategori) && (!q.wajib || r.wajib === 'YA'); }); },
-      kpi: function (rows) { var g = Laporan.hitungGrup(rows); return [['Valid', g.VALID, 'laik'], ['Akan kedaluwarsa', g.AKAN, 'syarat'], ['Kedaluwarsa / belum ada', g.KEDALUWARSA, 'tidak'], ['Jumlah sertifikat', rows.length, '']]; },
+      kpi: function (rows) { var g = Laporan.hitungGrup(rows); return [['Valid', g.VALID, 'laik'], ['Akan kedaluwarsa', g.AKAN, 'syarat'], ['Kedaluwarsa', g.KEDALUWARSA, 'tidak'], ['Belum ada', g.BELUM_ADA, 'tidak']]; },
       kolom: [
         { k: 'nama_kapal', l: 'Kapal', f: function (r) { return esc(namaKapalPendek(r.nama_kapal)); } },
         { k: 'nama', l: 'Sertifikat', f: function (r) { return '<span class="sel-utama">' + esc(r.nama) + '</span>' + (r.wajib === 'YA' ? '' : '<span class="sub">tidak wajib</span>'); } },
@@ -42,7 +42,7 @@ var Laporan = {
       kpi: function (rows, d, q) {
         var kp = d.kepatuhan.filter(function (k) { return Laporan.lolosKapal(k.kapal_id, q) && k.persen != null; }), g = Laporan.hitungGrup(rows);
         var rata = kp.length ? Math.round(kp.reduce(function (n, k) { return n + k.persen; }, 0) / kp.length) : null;
-        return [['Kepatuhan rata-rata', rata == null ? '–' : rata + '%', rata == null ? '' : rata >= 90 ? 'laik' : rata >= 75 ? 'syarat' : 'tidak'], ['Valid', g.VALID, 'laik'], ['Akan kedaluwarsa', g.AKAN, 'syarat'], ['Kedaluwarsa / belum ada', g.KEDALUWARSA, 'tidak']];
+        return [['Kepatuhan rata-rata', rata == null ? '–' : rata + '%', rata == null ? '' : rata >= 90 ? 'laik' : rata >= 75 ? 'syarat' : 'tidak'], ['Valid', g.VALID, 'laik'], ['Akan kedaluwarsa', g.AKAN, 'syarat'], ['Kedaluwarsa', g.KEDALUWARSA, 'tidak'], ['Belum ada', g.BELUM_ADA, 'tidak']];
       },
       kolom: [
         { k: 'nama_kru', l: 'Kru', f: function (r) { return '<span class="sel-utama">' + esc(r.nama_kru) + '</span><span class="sub">' + esc(r.jabatan) + '</span>'; }, x: function (r) { return r.nama_kru; } },
