@@ -144,7 +144,7 @@ Router.daftar('mercusuar', {
       if (ctx.basi()) return;
       var boleh = d.boleh && d.boleh.ubah, cab = (Sesi.boot.cabang || []).map(function (c) { return [c.id, c.nama]; });
       var rows = d.rows.filter(function (r) { return !q.status || r.status === q.status; });
-      ctx.el.innerHTML = '<div class="kepala-hal"><div><h1>Rekap Mercusuar</h1><p>Laporan monitoring bulanan armada untuk manajemen, disusun otomatis dari data FLEETIQ. Tambahkan catatan bila perlu, lalu ekspor ke Excel.</p></div>' +
+      ctx.el.innerHTML = '<div class="kepala-hal"><div><h1>Rekap Mercusuar</h1><p>Laporan monitoring bulanan armada untuk manajemen, disusun otomatis dari data FLEETIQ. Tambahkan catatan bila perlu, lalu ekspor ke Excel atau slide presentasi (PowerPoint).</p></div>' +
         '<div class="baris bungkus"><button class="tbl tbl-utama" data-aksi="ekspor">' + ikon('download') + 'Ekspor</button></div></div>' +
         '<div class="kartu filter-bar mb"><div class="fld"><label>Periode</label><input class="in" type="month" name="periode" value="' + esc(per) + '" max="' + hariIni().slice(0, 7) + '" data-ubah="saring"></div>' +
         (cab.length > 1 ? pilihFilter('cabang_id', 'Cabang', cab, q.cabang_id) : '') + pilihFilter('status', 'Status laporan', [['LENGKAP', 'Sudah mengisi'], ['SEBAGIAN', 'Belum lengkap'], ['BELUM', 'Belum mengisi']], q.status) +
@@ -168,7 +168,10 @@ Router.daftar('mercusuar', {
             unduhBlob(Merc.blob(d), 'Rekap_Mercusuar_' + per + '.xlsx');
             API.panggil('audit.ekspor', { modul: 'LAPORAN', format: 'XLSX', ref: 'MERCUSUAR_' + per, laporan: 'Rekap Mercusuar', baris: d.rows.length }, { diam: true }).catch(function () { });
             Toast.ok('Rekap Mercusuar ' + d.periode_label + ' diunduh.'); return Promise.resolve();
-          } }] });
+          } }, { t: 'Slide presentasi MERCUSUAR (.pptx)', ikon: 'presentation', tombol: 'Unduh PowerPoint', ket: 'Sampul, Highlight, lalu formulir 06–18 seperti presentasi bulanan, siap dibuka di PowerPoint atau Google Slides.',
+            fn: function () { return MercPptx.unduh(d, { safety: false }); } },
+          { t: 'Slide presentasi + halaman Safety Matter kosong (.pptx)', ikon: 'presentation', tombol: 'Unduh PowerPoint', ket: 'Sama seperti di atas, ditambah formulir 01–05 Safety Matter berisi daftar kapal untuk diisi manual.',
+            fn: function () { return MercPptx.unduh(d, { safety: true }); } }] });
       };
     });
   }

@@ -15,22 +15,34 @@
   ],
   "icons": [
     {
-      "src": "./img/icon-192.png",
+      "src": "./img/aplikasi/fleetiq-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "./img/icon-512.png",
+      "src": "./img/aplikasi/fleetiq-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "./img/icon-maskable-512.png",
+      "src": "./img/aplikasi/fleetiq-maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "./img/aplikasi/fleetiq-maskable-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
+    },
+    {
+      "src": "./img/aplikasi/fleetiq.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
     }
   ],
   "shortcuts": [
@@ -39,8 +51,9 @@
       "url": "./#/dashboard",
       "icons": [
         {
-          "src": "./img/icon-192.png",
-          "sizes": "192x192"
+          "src": "./img/aplikasi/fleetiq-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
         }
       ]
     },
@@ -49,8 +62,9 @@
       "url": "./#/inspeksi",
       "icons": [
         {
-          "src": "./img/icon-192.png",
-          "sizes": "192x192"
+          "src": "./img/aplikasi/fleetiq-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
         }
       ]
     },
@@ -59,8 +73,9 @@
       "url": "./#/temuan",
       "icons": [
         {
-          "src": "./img/icon-192.png",
-          "sizes": "192x192"
+          "src": "./img/aplikasi/fleetiq-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
         }
       ]
     }
