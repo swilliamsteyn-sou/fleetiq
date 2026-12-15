@@ -92,7 +92,7 @@ var Sertifikat = {
         '<div class="baris bungkus mb">' + pil('dokumen', s.status) + (aktif ? '' : '<span class="pil p-pudar">' + (s.status_baris === 'BATAL' ? 'Dibatalkan' : 'Riwayat (sudah diganti)') + '</span>') + '<span class="redup kecil">' + esc(s.kode_jenis) + ' · ' + esc(s.sertifikat_id) + '</span></div>' +
         (s.tidak_berlaku === 'YA' ? '<div class="kotak kotak-info mb">' + ikon('info') + '<div><b>Tidak berlaku untuk kapal ini.</b><br>' + esc(s.alasan_tidak_berlaku || '') + '</div></div>' : '') +
         '<div class="dl mb">' + dl.map(function (x) { return '<div><dt>' + x[0] + '</dt><dd>' + x[1] + '</dd></div>'; }).join('') + '</div>' +
-        (s.berkas_id ? '<div class="fld mb"><label>Berkas</label><div class="berkas-daftar"><span class="bk">' + ikon('file-text', 'ik-s') + '<a href="#" data-lihat-berkas="' + esc(s.berkas_id) + '">Lihat scan sertifikat</a></span></div></div>' : '<p class="redup kecil mb">' + ikon('image', 'ik-s') + ' Belum ada scan sertifikat.</p>') +
+        (s.berkas_id ? '<div class="fld mb"><label>Berkas</label><div class="berkas-daftar"><span class="bk">' + ikon('file-text', 'ik-s') + '<a href="#" data-lihat-berkas="' + esc(s.berkas_id) + '">Lihat scan sertifikat</a></span>' + (s.drive_file_id ? Berkas.tautanDrive(s.drive_file_id, 'Buka di Google Drive', 'bk') : '') + '</div></div>' : '<p class="redup kecil mb">' + ikon('image', 'ik-s') + ' Belum ada scan sertifikat.</p>') +
         (s.catatan ? '<div class="fld mb"><label>Catatan</label><p style="margin:0;white-space:pre-wrap">' + esc(s.catatan) + '</p></div>' : '') +
         '<h3 class="serif mt">Riwayat</h3>' + (riw.length ? '<div class="lini">' + riw.map(function (r) {
           return '<div class="' + (r.status_baris === 'BATAL' ? 'merah' : '') + '"><a class="kartu" href="#" data-aksi="buka" data-id="' + esc(r.sertifikat_id) + '" style="display:block;text-decoration:none;color:inherit"><div class="baris-antara"><b>' + esc(r.nomor || 'Tanpa nomor') + '</b>' +
@@ -141,7 +141,7 @@ var HalSertifikat = {
     d.baris.forEach(function (b) {
       d.jenis.forEach(function (j) {
         var c = b.sel[j.kode]; if (!c || c.s === 'TIDAK_WAJIB') return;
-        rows.push({ id: c.id || '', kapal_id: b.kapal_id, nama_kapal: b.nama_kapal, kode_jenis: j.kode, nama_jenis: j.nama, kategori: j.kategori, wajib: j.wajib, nomor: c.n || '', tgl: c.t || '', sisa: c.d == null ? null : c.d, status: c.s, kel: Sertifikat.kelompok(c.s) });
+        rows.push({ id: c.id || '', kapal_id: b.kapal_id, nama_kapal: b.nama_kapal, kode_jenis: j.kode, nama_jenis: j.nama, kategori: j.kategori, wajib: j.wajib, nomor: c.n || '', tgl: c.t || '', terbit: c.a || '', drive: c.f || '', sisa: c.d == null ? null : c.d, status: c.s, kel: Sertifikat.kelompok(c.s) });
       });
     });
     return rows;
@@ -196,9 +196,11 @@ var HalSertifikat = {
             { k: 'nama_jenis', l: 'Sertifikat', f: function (r) { return '<span class="sel-utama">' + esc(r.nama_jenis) + '</span><span class="sub">' + esc(KATEGORI[r.kategori] || r.kategori) + (r.wajib === 'YA' ? ' · wajib' : '') + '</span>'; } },
             { k: 'nama_kapal', l: 'Kapal', f: function (r) { return esc(namaKapalPendek(r.nama_kapal)); } },
             { k: 'nomor', l: 'Nomor', f: function (r) { return r.nomor ? '<span class="mono kecil">' + esc(r.nomor) + '</span>' : '<span class="redup">–</span>'; } },
+            { k: 'terbit', l: 'Terbit', f: function (r) { return '<span class="nowrap">' + (r.terbit ? tgl(r.terbit) : '–') + '</span>'; } },
             { k: 'tgl', l: 'Berlaku s.d.', f: function (r) { return '<span class="nowrap">' + (r.tgl ? tgl(r.tgl) : '–') + '</span>'; } },
             { k: 'sisa', l: 'Sisa', kls: 'angka', nilai: function (r) { return r.sisa == null ? 99999 : r.sisa; }, f: function (r) { return r.sisa == null ? '<span class="redup">–</span>' : '<b style="color:' + (r.sisa < 0 ? 'var(--brick)' : r.sisa <= 30 ? '#8a6a10' : 'inherit') + '">' + sisaTeks(r.sisa) + '</b>'; } },
-            { k: 'status', l: 'Status', f: function (r) { return pil('dokumen', r.status); } }
+            { k: 'status', l: 'Status', f: function (r) { return pil('dokumen', r.status); } },
+            { k: 'drive', l: 'Dokumen', urut: false, f: function (r) { return r.drive ? Berkas.tautanDrive(r.drive, 'Buka') : '<span class="redup kecil">' + (r.id ? 'Belum ada scan' : '–') + '</span>'; } }
           ], kosong: Kosong.html('badge-check', 'Tidak ada sertifikat', 'Tidak ada sertifikat yang cocok dengan filter.') }); }
           else tabel.set(rows);
           return;
@@ -247,8 +249,8 @@ var HalSertifikat = {
             teksWA: function () { return Q('sertifikat.teksWa', { bulan: q.bulan || hariIni().slice(0, 7), kapal_id: q.kapal_id || '', cabang_id: q.cabang_id || '', kategori: q.kategori || '' }, { paksa: true }).then(function (r) { return r.teks; }); },
             meta: [['Per tanggal', tgl(d.hari, true)], ['Jumlah baris', rows.length], ['Filter', [q.kapal_id ? Sesi.namaKapal(q.kapal_id) : '', q.kategori ? KATEGORI[q.kategori] || q.kategori : '', q.status || '', q.pita ? '≤ ' + q.pita + ' hari' : '', q.bulan ? 'berakhir ' + V21.namaBulan(q.bulan) : ''].filter(Boolean).join(', ') || 'Semua']],
             bagian: [{ judul: 'Ringkasan', kv: [['Valid', d.ringkas.VALID], ['Akan kedaluwarsa', d.ringkas.AKAN], ['Kedaluwarsa', d.ringkas.KEDALUWARSA], ['Belum ada', d.ringkas.BELUM_ADA || 0], ['Lainnya', d.ringkas.LAIN]] },
-              { judul: 'Daftar sertifikat', waMaks: 40, tabel: { kepala: ['Kapal', 'Sertifikat', 'Kategori', 'Nomor', 'Berlaku s.d.', 'Sisa hari', 'Status'],
-                baris: rows.map(function (r) { return [r.nama_kapal, r.nama_jenis, KATEGORI[r.kategori] || r.kategori, r.nomor, r.tgl, r.sisa == null ? '' : r.sisa, LABEL.dokumen[r.status] || r.status]; }) } }] };
+              { judul: 'Daftar sertifikat', waMaks: 40, tabel: { kepala: ['Kapal', 'Sertifikat', 'Kategori', 'Nomor', 'Terbit', 'Berlaku s.d.', 'Sisa hari', 'Status', 'Dokumen'],
+                baris: rows.map(function (r) { return [r.nama_kapal, r.nama_jenis, KATEGORI[r.kategori] || r.kategori, r.nomor, r.terbit, r.tgl, r.sisa == null ? '' : r.sisa, LABEL.dokumen[r.status] || r.status, r.drive ? { teks: 'Buka dokumen', url: Berkas.urlDrive(r.drive), wa: false } : '']; }) } }] };
         }, { modul: 'SERTIFIKAT' });
       };
       gambar();

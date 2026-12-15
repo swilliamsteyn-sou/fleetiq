@@ -553,7 +553,7 @@ var Docking = {
       ubah ? { k: 'x', t: 'html', html: '<div class="fld"><label>Kapal</label><div class="tebal">' + esc(Sesi.namaKapal(d.kapal_id)) + '</div></div>' } : { k: 'kapal_id', l: 'Kapal', t: 'pilih', w: 1, o: opsiKapal(), def: F2.kapalDef(o.kapal_id), atr: ' data-ubah="kapal"' },
       { k: 'jenis', l: 'Jenis docking', t: 'pilih', w: 1, o: opsiLabel('jenis_dck'), def: 'ANNUAL' }, { k: 'galangan', l: 'Galangan', w: 1 },
       { k: 'nomor_kontrak', l: 'Nomor kontrak / SPK' }, { k: 'nilai_kontrak', l: 'Nilai kontrak (Rp)', t: 'angka' },
-      { k: 'tgl_rencana_naik', l: 'Rencana naik dok', t: 'tanggal', w: !ubah }];
+      { k: 'tgl_rencana_naik', l: 'Rencana naik dok', t: 'tanggal', w: !ubah }, { k: 'target_hari', l: 'Target lama docking (hari)', t: 'angka', b: 'Dipakai Rekap Mercusuar: On Target / Below Target.' }];
     if (ubah) fields = fields.concat([{ k: 'tgl_naik_dok', l: 'Naik dok', t: 'tanggal' }, { k: 'tgl_turun_dok', l: 'Turun dok', t: 'tanggal' }, { k: 'tgl_sea_trial', l: 'Sea trial', t: 'tanggal' },
       { k: 'tgl_serah_terima', l: 'Serah terima', t: 'tanggal' }, { k: 'tgl_akhir_pemeliharaan', l: 'Akhir masa pemeliharaan', t: 'tanggal' }]);
     fields.push({ k: 'catatan', l: 'Catatan', t: 'panjang' }, { k: 'berkas_id', l: 'Kontrak / repair list', t: 'berkas', modul: 'DOCKING', kapal: d.kapal_id || o.kapal_id || '' });
@@ -688,7 +688,7 @@ var Docking = {
       if (b.ubah) dk.lanjut.forEach(function (s) { tombol += '<button class="tbl ' + (s === 'BATAL' ? 'tbl-hantu' : 'tbl-utama') + '" data-aksi="status" data-s="' + s + '">' + ikon(s === 'BATAL' ? 'circle-x' : 'arrow-right') + esc(s === 'BATAL' ? 'Batalkan' : LABEL.docking[s]) + '</button>'; });
       var dl = [['Kapal', '<a href="#/kapal/' + encodeURIComponent(dk.kapal_id) + '?tab=docking">' + esc(dk.nama_kapal) + '</a>'], ['Jenis', esc(LABEL.jenis_dck[dk.jenis] || dk.jenis)], ['Galangan', esc(dk.galangan)], ['Kontrak', esc(dk.nomor_kontrak || '–')],
         ['Nilai kontrak', F2.rupiah(dk.nilai_kontrak)], ['Rencana naik dok', tgl(dk.tgl_rencana_naik)], ['Naik dok', dk.tgl_naik_dok ? tgl(dk.tgl_naik_dok) : '–'], ['Turun dok', dk.tgl_turun_dok ? tgl(dk.tgl_turun_dok) : '–'],
-        ['Lama di dok', dk.lama_dok == null ? '–' : dk.lama_dok + ' hari'], ['Sea trial', dk.tgl_sea_trial ? tgl(dk.tgl_sea_trial) : '–'], ['Serah terima', dk.tgl_serah_terima ? tgl(dk.tgl_serah_terima) : '–'],
+        ['Lama di dok', (dk.lama_dok == null ? '–' : dk.lama_dok + ' hari') + (dk.target_hari ? ' · target ' + esc(dk.target_hari) + ' hari' + (dk.lama_dok != null ? (Number(dk.lama_dok) > Number(dk.target_hari) ? ' <b style="color:var(--brick)">(lewat ' + (dk.lama_dok - dk.target_hari) + ' hari)</b>' : ' <b style="color:var(--laik)">(sesuai target)</b>') : '') : '')], ['Sea trial', dk.tgl_sea_trial ? tgl(dk.tgl_sea_trial) : '–'], ['Serah terima', dk.tgl_serah_terima ? tgl(dk.tgl_serah_terima) : '–'],
         ['Akhir pemeliharaan', dk.tgl_akhir_pemeliharaan ? tgl(dk.tgl_akhir_pemeliharaan) + (dk.sisa_pemeliharaan != null ? ' (' + sisaTeks(dk.sisa_pemeliharaan) + ')' : '') : '–']];
       var alur = ['RENCANA', 'NAIK_DOK', 'TURUN_DOK', 'SEA_TRIAL', 'SERAH_TERIMA', 'PEMELIHARAAN', 'SELESAI'], iAk = alur.indexOf(dk.status);
       var stTerbuka = d.sea_trial.filter(function (s) { return s.status_rekomendasi === 'TERBUKA'; }).length;

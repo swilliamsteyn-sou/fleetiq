@@ -1,14 +1,14 @@
 {
   "name": "FLEETIQ — Fleet Integrated Quality & Intelligence",
   "short_name": "FLEETIQ",
-  "description": "Pemantauan kelaiklautan armada ferry RO-RO: sertifikat, kru, inspeksi, temuan, dan laporan.",
+  "description": "Fleet Management & Monitoring System: kelaiklautan armada ferry RO-RO, sertifikat, kru, inspeksi, temuan, HSO, dan laporan.",
   "lang": "id",
   "start_url": "./#/",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#F4F1EE",
-  "theme_color": "#F4F1EE",
+  "background_color": "#0B2D63",
+  "theme_color": "#0B3D82",
   "categories": [
     "business",
     "productivity"

@@ -428,7 +428,7 @@ Router.daftar('audit', {
 /* ============================ PENGATURAN ============================ */
 var Pengaturan = {
   TAB: [['umum', 'Umum', 'sliders-horizontal'], ['notifikasi', 'Notifikasi', 'bell'], ['kelaiklautan', 'Matriks Kelaiklautan', 'gauge'], ['checklist', 'Template Checklist', 'list-checks'], ['dokkru', 'Dokumen Kru Wajib', 'book-user'], ['sistem', 'Sistem', 'server']],
-  KELOMPOK: { UMUM: 'Umum & tampilan', STATUS: 'Status dokumen', TEMUAN: 'Temuan (batas waktu & register bersama)', KRU: 'Kru', INVENTARIS: 'Inventaris & peralatan', OPERASIONAL: 'Operasional & BBM (sinkron aplikasi operasional)', KEAMANAN: 'Keamanan login', LAINNYA: 'Lainnya' },
+  KELOMPOK: { UMUM: 'Umum & tampilan', STATUS: 'Status dokumen', TEMUAN: 'Temuan (batas waktu & register bersama)', KRU: 'Kru', INVENTARIS: 'Inventaris & peralatan', OPERASIONAL: 'Operasional & BBM (sinkron aplikasi operasional)', LAPORAN: 'Laporan (Rekap Mercusuar)', KEAMANAN: 'Keamanan login', LAINNYA: 'Lainnya' },
   JENIS: [['SERTIFIKAT_KAPAL', 'Sertifikat Kapal', '07.00 WIT'], ['DOKUMEN_KRU', 'Dokumen Kru (sertifikat, PKL, buku pelaut)', '07.15 WIT'], ['TEMUAN', 'Temuan & tindak lanjut', '07.30 WIT'],
     ['INVENTARIS', 'Inventaris & peralatan', 'Senin 07.45 WIT'], ['OPERASIONAL', 'Anomali konsumsi BBM', 'Setelah sinkron'],
     ['REKAP_BULANAN', 'Rekap bulanan: sertifikat kapal (format per wilayah) & dokumen kru yang berakhir bulan depan, dikirim terpisah', 'Tgl 28, 07.00 WIT']],

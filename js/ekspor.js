@@ -32,7 +32,7 @@ var Zip = {
   }
 };
 function xmlEsc(v) { return String(v == null ? '' : v).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, ''); }
-function teksPolos(v) { return String(v == null ? '' : v).replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'"); }
+function teksPolos(v) { if (v && typeof v === 'object' && v.url) return String(v.teks || v.url); return String(v == null ? '' : v).replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'"); }
 
 /* ======================= QR code (byte, ECC M) ======================= */
 var QR = (function () {
@@ -134,7 +134,7 @@ var Ekspor = {
         return (b.judul ? '<h2>' + esc(b.judul) + '</h2>' : '') + (b.teks ? '<p>' + esc(b.teks) + '</p>' : '') +
           (b.kv ? '<table class="kv">' + b.kv.map(function (r) { return '<tr><td>' + esc(r[0]) + '</td><td>' + esc(teksPolos(r[1])) + '</td></tr>'; }).join('') + '</table>' : '') +
           (b.tabel ? '<table><thead><tr>' + b.tabel.kepala.map(function (k) { return '<th>' + esc(k) + '</th>'; }).join('') + '</tr></thead><tbody>' +
-            (b.tabel.baris.length ? b.tabel.baris.map(function (r) { return '<tr>' + r.map(function (c) { return '<td>' + esc(teksPolos(c)) + '</td>'; }).join('') + '</tr>'; }).join('') : '<tr><td colspan="' + b.tabel.kepala.length + '">Tidak ada data.</td></tr>') + '</tbody></table>' : '');
+            (b.tabel.baris.length ? b.tabel.baris.map(function (r) { return '<tr>' + r.map(function (c) { return '<td>' + (c && typeof c === 'object' && c.url ? '<a href="' + esc(c.url) + '" target="_blank" rel="noopener">' + esc(teksPolos(c)) + '</a>' : esc(teksPolos(c))) + '</td>'; }).join('') + '</tr>'; }).join('') : '<tr><td colspan="' + b.tabel.kepala.length + '">Tidak ada data.</td></tr>') + '</tbody></table>' : '');
       }).join('') +
       '<div class="kaki">Dicetak dari FLEETIQ oleh ' + esc(Sesi.boot ? Sesi.boot.me.nama : '') + ' pada ' + tgl(hariIni(), true) + ' ' + jamWIT() + ' WIT.' + (dok.qr ? ' Keaslian dokumen dapat dicek di ' + esc(dok.qr.url) : '') + '</div></body></html>';
     return h;
@@ -152,6 +152,7 @@ var Ekspor = {
     var kol = function (i) { var s = ''; i++; while (i > 0) { var m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; };
     var sel = function (v, r, c, gaya) {
       var ref = kol(c) + r, t = teksPolos(v);
+      if (v && typeof v === 'object' && v.url) return '<c r="' + ref + '" t="str" s="3"><f>' + xmlEsc('HYPERLINK("' + String(v.url).replace(/"/g, '""') + '","' + t.replace(/"/g, '""') + '")') + '</f><v>' + xmlEsc(t) + '</v></c>';
       if (typeof v === 'number' && isFinite(v)) return '<c r="' + ref + '"' + (gaya ? ' s="' + gaya + '"' : '') + '><v>' + v + '</v></c>';
       if (/^-?\d+(\.\d+)?$/.test(t) && t.length < 12 && !/^0\d/.test(t)) return '<c r="' + ref + '"' + (gaya ? ' s="' + gaya + '"' : '') + '><v>' + t + '</v></c>';
       return '<c r="' + ref + '" t="inlineStr"' + (gaya ? ' s="' + gaya + '"' : '') + '><is><t xml:space="preserve">' + xmlEsc(t) + '</t></is></c>';
@@ -161,7 +162,7 @@ var Ekspor = {
       { nama: '_rels/.rels', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>' },
       { nama: 'xl/workbook.xml', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>' + lembar.map(function (l, i) { return '<sheet name="' + xmlEsc(l.nama) + '" sheetId="' + (i + 1) + '" r:id="rId' + (i + 1) + '"/>'; }).join('') + '</sheets></workbook>' },
       { nama: 'xl/_rels/workbook.xml.rels', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' + lembar.map(function (l, i) { return '<Relationship Id="rId' + (i + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet' + (i + 1) + '.xml"/>'; }).join('') + '<Relationship Id="rId' + (lembar.length + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>' },
-      { nama: 'xl/styles.xml', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF56744A"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FFE6D3C0"/></left><right style="thin"><color rgb="FFE6D3C0"/></right><top style="thin"><color rgb="FFE6D3C0"/></top><bottom style="thin"><color rgb="FFE6D3C0"/></bottom><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"/><xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf></cellXfs></styleSheet>' }
+      { nama: 'xl/styles.xml', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="3"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font><font><u/><sz val="11"/><color rgb="FF0563C1"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF56744A"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FFE6D3C0"/></left><right style="thin"><color rgb="FFE6D3C0"/></right><top style="thin"><color rgb="FFE6D3C0"/></top><bottom style="thin"><color rgb="FFE6D3C0"/></bottom><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="4"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"/><xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf><xf numFmtId="0" fontId="2" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment vertical="top"/></xf></cellXfs></styleSheet>' }
     ];
     lembar.forEach(function (l, i) {
       var lebar = l.kepala.map(function (k, c) { var m = String(k).length; l.baris.slice(0, 300).forEach(function (r) { m = Math.max(m, Math.min(60, teksPolos(r[c]).length)); }); return Math.max(8, m + 2); });
@@ -218,7 +219,7 @@ var Ekspor = {
   /* ---------- CSV ---------- */
   csv: function (dok) {
     var t = this.tabelSemua(dok)[0]; if (!t) return Toast.awas('Tidak ada tabel untuk CSV.');
-    var c = function (v) { v = teksPolos(v); return /[",\n;]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+    var c = function (v) { v = v && typeof v === 'object' && v.url ? v.url : teksPolos(v); return /[",\n;]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
     var s = '﻿' + [t.tabel.kepala].concat(t.tabel.baris).map(function (r) { return r.map(c).join(','); }).join('\r\n');
     unduhBlob(new Blob([s], { type: 'text/csv;charset=utf-8' }), this.nama(dok, 'csv'));
   },
@@ -235,7 +236,7 @@ var Ekspor = {
       (bg.kv || []).forEach(function (r) { b.push('• ' + r[0] + ': ' + teksPolos(r[1])); });
       if (bg.tabel) {
         var maks = bg.waMaks || 25;
-        bg.tabel.baris.slice(0, maks).forEach(function (r, i) { b.push((i + 1) + '. ' + r.map(teksPolos).filter(function (x) { return x && x !== '–'; }).join(' · ')); });
+        bg.tabel.baris.slice(0, maks).forEach(function (r, i) { b.push((i + 1) + '. ' + r.filter(function (c) { return !(c && typeof c === 'object' && c.wa === false); }).map(teksPolos).filter(function (x) { return x && x !== '–'; }).join(' · ')); });
         if (bg.tabel.baris.length > maks) b.push('…dan ' + (bg.tabel.baris.length - maks) + ' baris lainnya.');
         if (!bg.tabel.baris.length) b.push('(tidak ada data)');
       }

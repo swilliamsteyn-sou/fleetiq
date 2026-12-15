@@ -170,7 +170,8 @@ var HalKapal = {
     if (tab === 'sertifikat') Tabel.pasang(el, { id: 'kapalSert', rows: p.sertifikat, klik: function (s) { if (s.sertifikat_id) Sertifikat.detail(s.sertifikat_id); else if (p.boleh.sertifikat) Sertifikat.form({ kapal_id: id, kode_jenis: s.kode_jenis }); }, kolom: [
       { k: 'nama_jenis', l: 'Sertifikat', f: function (s) { return '<span class="sel-utama">' + esc(s.nama_jenis) + '</span><span class="sub">' + esc(s.kategori || '') + '</span>'; } },
       { k: 'nomor', l: 'Nomor' }, { k: 'tgl_kedaluwarsa', l: 'Berakhir', f: function (s) { return '<span class="nowrap">' + tgl(s.tgl_kedaluwarsa) + '</span>'; } },
-      { k: 'sisa', l: 'Sisa', kls: 'angka', f: function (s) { return s.sisa == null ? '–' : sisaTeks(s.sisa); } }, { k: 'status', l: 'Status', f: function (s) { return pil('dokumen', s.status); } }
+      { k: 'sisa', l: 'Sisa', kls: 'angka', f: function (s) { return s.sisa == null ? '–' : sisaTeks(s.sisa); } }, { k: 'status', l: 'Status', f: function (s) { return pil('dokumen', s.status); } },
+      { k: 'drive_file_id', l: 'Dokumen', urut: false, f: function (s) { return s.drive_file_id ? Berkas.tautanDrive(s.drive_file_id, 'Buka') : '<span class="redup kecil">–</span>'; } }
     ] });
     if (tab === 'kru') {
       var kr = p.kru || { baris: [], kolom: [] };

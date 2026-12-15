@@ -1,16 +1,18 @@
 /* FLEETIQ — kerangka aplikasi: menu, header, login, boot tanpa menunggu, notifikasi, pencarian, PWA. */
 'use strict';
 var MENU_DEF = [
-  { id: 'dashboard', l: 'Dashboard', i: 'layout-dashboard', g: 1 }, { id: 'kapal', l: 'Kapal', i: 'ship', g: 1 }, { id: 'sertifikat', l: 'Sertifikat Kapal', i: 'badge-check', g: 1 },
-  { id: 'kru', l: 'Kru', i: 'users', g: 1 }, { id: 'buku-pelaut', l: 'Buku Pelaut', i: 'book-user', g: 1 }, { id: 'inspeksi', l: 'Inspeksi', i: 'clipboard-check', g: 1 },
-  { id: 'general-inspection', l: 'General Inspection', i: 'clipboard-list', g: 1 }, { id: 'temuan', l: 'Temuan & Tindak Lanjut', i: 'triangle-alert', g: 1 },
-  { id: 'inventaris', l: 'Inventaris', i: 'package', g: 2 }, { id: 'perawatan', l: 'Perawatan & Perbaikan', i: 'wrench', g: 2 }, { id: 'docking', l: 'Docking', i: 'anchor', g: 2 },
-  { id: 'operasional', l: 'Operasional & BBM', i: 'fuel', g: 2 },
-  { id: 'laporan', l: 'Laporan', i: 'chart-column', g: 3 }, { id: 'notifikasi', l: 'Notifikasi', i: 'bell', g: 3 }, { id: 'master', l: 'Master Data', i: 'database', g: 3 }, { id: 'regulasi', l: 'Regulasi', i: 'book-open', g: 3 },
+  { id: 'dashboard', l: 'Dashboard', i: 'layout-dashboard', g: 1, img: 'dashboard' }, { id: 'kapal', l: 'Kapal', i: 'ship', g: 1, img: 'kapal' }, { id: 'sertifikat', l: 'Sertifikat Kapal', i: 'badge-check', g: 1, img: 'sertifikat' },
+  { id: 'kru', l: 'Kru', i: 'users', g: 1, img: 'kru' }, { id: 'buku-pelaut', l: 'Buku Pelaut', i: 'book-user', g: 1 }, { id: 'inspeksi', l: 'Inspeksi', i: 'clipboard-check', g: 1, img: 'inspeksi' },
+  { id: 'general-inspection', l: 'General Inspection', i: 'clipboard-list', g: 1, img: 'inspeksi' }, { id: 'temuan', l: 'Temuan & Tindak Lanjut', i: 'triangle-alert', g: 1 },
+  { id: 'inventaris', l: 'Inventaris', i: 'package', g: 2, img: 'inventaris' }, { id: 'perawatan', l: 'Perawatan & Perbaikan', i: 'wrench', g: 2 }, { id: 'docking', l: 'Docking', i: 'anchor', g: 2 },
+  { id: 'operasional', l: 'Operasional & BBM', i: 'fuel', g: 2, img: 'bbm' }, { id: 'hso', l: 'Hari Siap Operasi (HSO)', i: 'calendar-check', g: 2, img: 'kinerja' },
+  { id: 'laporan', l: 'Laporan', i: 'chart-column', g: 3, img: 'p2p' }, { id: 'mercusuar', l: 'Rekap Mercusuar', i: 'lighthouse', g: 3 }, { id: 'notifikasi', l: 'Notifikasi', i: 'bell', g: 3, img: 'notifikasi' }, { id: 'master', l: 'Master Data', i: 'database', g: 3, img: 'master' }, { id: 'regulasi', l: 'Regulasi', i: 'book-open', g: 3 },
   { id: 'pengguna', l: 'Pengguna', i: 'user-cog', g: 3 }, { id: 'audit', l: 'Audit Log', i: 'history', g: 3 }, { id: 'pengaturan', l: 'Pengaturan', i: 'settings', g: 3 },
   { id: 'formulir', l: 'Template Formulir', i: 'layout-template', g: 3 }
 ];
 var MENU_PETA = {}; MENU_DEF.forEach(function (m) { MENU_PETA[m.id] = m; });
+/** v2.10: ikon menu berpetak — gambar ikon FLEETIQ (img/menu) bila ada, selain itu ikon garis berwarna navy. */
+function ikonMenu(m) { return '<span class="ik-menu">' + (m.img ? '<img src="./img/menu/' + m.img + '.png" alt="" width="24" height="24" decoding="async">' : ikon(m.i)) + '</span>'; }
 
 /* ======================= Shell ======================= */
 var Shell = {
@@ -22,7 +24,7 @@ var Shell = {
       '<div class="tata"><aside class="sisi" id="sisi" aria-label="Menu utama"></aside>' +
         '<div class="utama">' +
         '<header class="hdr">' +
-          '<a class="logo" href="#/' + Sesi.halamanAwal() + '" aria-label="FLEETIQ beranda"><b>FLEETIQ</b><small>Fleet Integrated Quality &amp; Intelligence</small></a>' +
+          '<a class="logo" href="#/' + Sesi.halamanAwal() + '" aria-label="FLEETIQ beranda"><img class="logo-ikon" src="./img/app-icon.webp" alt="" width="34" height="34"><b>FLEET<em>IQ</em></b><small>Fleet Management &amp; Monitoring System</small></a>' +
           '<div class="sapa" id="sapa"></div>' +
           '<div class="cari" id="cari">' + ikon('search') + '<input type="search" id="cariInput" placeholder="Cari kapal, kru, sertifikat, inspeksi, temuan…" autocomplete="off" aria-label="Pencarian global"><div class="cari-hasil sembunyi" id="cariHasil"></div></div>' +
           '<div class="hdr-aksi">' +
@@ -58,18 +60,18 @@ var Shell = {
   },
   gambarMenu: function () {
     var menu = Sesi.boot.menu, g = 0,
-      h = '<a class="sisi-merek" href="#/' + Sesi.halamanAwal() + '" aria-label="FLEETIQ beranda"><i>' + ikon('ship-wheel') + '</i><span class="lbl"><b>FLEETIQ</b><small>Fleet Integrated Quality &amp; Intelligence</small></span></a><nav>';
+      h = '<a class="sisi-merek" href="#/' + Sesi.halamanAwal() + '" aria-label="FLEETIQ beranda"><img class="merek-ikon" src="./img/app-icon.webp" alt="" width="46" height="46"><span class="lbl"><b class="merek-kata">FLEET<em>IQ</em></b><small>Fleet Management &amp; Monitoring System</small></span></a><nav>';
     MENU_DEF.forEach(function (m) {
       if (menu.indexOf(m.id) < 0) return;
       if (m.g !== g) { if (g) h += '<div class="pemisah"></div>'; if (m.g === 2) h += '<div class="grup-label">Teknis & Operasional</div>'; g = m.g; }
-      h += '<a class="menu" href="#/' + m.id + '" data-menu="' + m.id + '" title="' + esc(m.l) + '">' + ikon(m.i) + '<span class="lbl">' + esc(m.l) + '</span></a>';
+      h += '<a class="menu" href="#/' + m.id + '" data-menu="' + m.id + '" title="' + esc(m.l) + '">' + ikonMenu(m) + '<span class="lbl">' + esc(m.l) + '</span></a>';
     });
     h += '</nav>';
     // v2.8: kartu "Butuh bantuan?" dihapus; Bantuan tetap ada di kaki halaman dan menu profil
     h += '<button class="ciutkan" data-aksi="ciutkan">' + ikon('chevrons-left') + '<span class="lbl">Ciutkan</span></button>';
     $('#sisi').innerHTML = h;
     var bawah = ['dashboard', 'kapal', 'inspeksi', 'temuan'].filter(function (id) { return menu.indexOf(id) >= 0; });
-    $('#bawah').innerHTML = bawah.map(function (id) { var m = MENU_PETA[id]; return '<a href="#/' + id + '" data-menu="' + id + '">' + ikon(m.i) + '<span>' + esc(id === 'temuan' ? 'Temuan' : m.l) + '</span></a>'; }).join('') +
+    $('#bawah').innerHTML = bawah.map(function (id) { var m = MENU_PETA[id]; return '<a href="#/' + id + '" data-menu="' + id + '">' + ikonMenu(m) + '<span>' + esc(id === 'temuan' ? 'Temuan' : m.l) + '</span></a>'; }).join('') +
       '<button data-aksi="lainnya">' + ikon('ellipsis') + '<span>Lainnya</span></button>';
     if (Router.ctx) this.tandaiMenu(Router.ctx.id);
   },
@@ -102,7 +104,7 @@ var Shell = {
   menuLainnya: function () {
     var menu = Sesi.boot.menu;
     var rec = Laci.buka({ judul: 'Menu', isi: '<div class="grid g2 m2">' + MENU_DEF.filter(function (m) { return menu.indexOf(m.id) >= 0; }).map(function (m) {
-      return '<a class="kartu kartu-isi baris" href="#/' + m.id + '" data-aksi="tutupNav" style="color:var(--cocoa);text-decoration:none">' + ikon(m.i) + '<span class="tebal">' + esc(m.l) + '</span></a>';
+      return '<a class="kartu kartu-isi baris" href="#/' + m.id + '" data-aksi="tutupNav" style="color:var(--cocoa);text-decoration:none">' + ikonMenu(m) + '<span class="tebal">' + esc(m.l) + '</span></a>';
     }).join('') + '</div>', aksi: { tutupNav: function (el) { rec.tutup(); location.hash = el.getAttribute('href'); } } });
   },
   aksi: {
@@ -254,15 +256,15 @@ var ILUSTRASI_KAPAL = '<svg viewBox="0 0 540 300" fill="none" stroke="currentCol
   '<path d="M60 262c26-12 46-12 72 0s46 12 72 0 46-12 72 0 46 12 72 0 46-12 72 0" opacity=".7"/><path d="M110 284c26-10 46-10 72 0s46 10 72 0 46-10 72 0 46 10 72 0" opacity=".45"/></svg>';
 
 var Layar = {
-  awal: function () { $('#app').innerHTML = '<div class="layar-awal"><div><b>FLEETIQ</b><span class="redup">Menyiapkan armada…</span><span class="ornamen-kecil"></span></div></div>'; },
+  awal: function () { $('#app').innerHTML = '<div class="layar-awal latar"><div class="muat-awal"><i></i>Menyiapkan armada…</div></div>'; },
   masuk: function (pesan) {
     Notif.t && clearTimeout(Notif.t);
     document.title = 'Masuk · FLEETIQ';
     $('#app').innerHTML = '<div class="masuk">' +
-      '<section class="masuk-kiri"><div class="merek">' + ikon('ship-wheel') + '<b>FLEETIQ</b></div><p>Fleet Integrated Quality &amp; Intelligence</p>' +
+      '<section class="masuk-kiri"><div class="merek"><img src="./img/logo-putih.webp" alt="FLEETIQ" width="500" height="158"></div>' +
       '<div class="ilustrasi">' + ILUSTRASI_KAPAL + '</div><div class="kaki-m"><span>Sistem Manajemen Kelaiklautan Armada Ferry RO-RO</span><span>FLEETIQ v' + VERSI + '</span></div></section>' +
       '<section class="masuk-kanan"><form class="kartu masuk-kartu" id="formMasuk" novalidate>' +
-        '<h1>Masuk ke FLEETIQ</h1><p class="redup">Gunakan akun yang diberikan Super Admin</p><div class="ornamen">' + ikon('anchor') + '</div>' +
+        '<img class="logo-kartu" src="./img/logo-fleetiq.webp" alt="FLEETIQ" width="489" height="285"><h1>Masuk ke FLEETIQ</h1><p class="redup">Gunakan akun yang diberikan Super Admin</p><div class="ornamen">' + ikon('anchor') + '</div>' +
         '<div class="kolom gap-l">' +
           '<div class="fld" data-fld="username"><label for="u">Nama pengguna</label><div class="in-ikon">' + ikon('user') + '<input id="u" name="username" autocomplete="username" autocapitalize="none" placeholder="Masukkan nama pengguna" required></div><span class="galat"></span></div>' +
           '<div class="fld" data-fld="sandi"><label for="s">Kata sandi</label><div class="in-ikon sandi-wadah">' + ikon('lock') + '<input id="s" name="sandi" type="password" autocomplete="current-password" placeholder="Masukkan kata sandi" required><button type="button" class="tbl tbl-hantu tbl-kecil tbl-ikon" id="lihatSandi" aria-label="Tampilkan sandi">' + ikon('eye') + '</button></div><span class="galat"></span></div>' +
@@ -297,7 +299,7 @@ var Layar = {
   },
   gantiSandi: function (wajib, sandiLama) {
     document.title = 'Ganti kata sandi · FLEETIQ';
-    $('#app').innerHTML = '<div class="masuk"><section class="masuk-kiri"><div class="merek">' + ikon('ship-wheel') + '<b>FLEETIQ</b></div><p>Keamanan akun</p><div class="ilustrasi">' + ILUSTRASI_KAPAL + '</div><div class="kaki-m"><span>Sandi minimal 8 karakter, berisi huruf dan angka.</span><span>FLEETIQ v' + VERSI + '</span></div></section>' +
+    $('#app').innerHTML = '<div class="masuk"><section class="masuk-kiri"><div class="merek"><img src="./img/logo-putih.webp" alt="FLEETIQ" width="500" height="158"></div><p>Keamanan akun</p><div class="ilustrasi">' + ILUSTRASI_KAPAL + '</div><div class="kaki-m"><span>Sandi minimal 8 karakter, berisi huruf dan angka.</span><span>FLEETIQ v' + VERSI + '</span></div></section>' +
       '<section class="masuk-kanan"><form class="kartu masuk-kartu" id="formSandi" novalidate><h1>Buat kata sandi baru</h1><p class="redup">' + (wajib ? 'Demi keamanan, ganti kata sandi sementara Anda sebelum melanjutkan.' : 'Ganti kata sandi akun Anda.') + '</p><div class="ornamen">' + ikon('key-round') + '</div>' +
       '<div class="kolom gap-l">' + (sandiLama ? '<input type="hidden" name="lama" value="' + esc(sandiLama) + '">' : Form.satu({ k: 'lama', l: 'Kata sandi saat ini', t: 'sandi', w: 1, atr: ' autocomplete="current-password"' })) +
       Form.satu({ k: 'baru', l: 'Kata sandi baru', t: 'sandi', w: 1, b: 'Minimal 8 karakter, kombinasi huruf dan angka.', atr: ' autocomplete="new-password"' }) +

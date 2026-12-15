@@ -2,7 +2,7 @@
  * Aturan: halaman tidak pernah memanggil fetch langsung, hanya Q() (baca) dan T() (tulis). */
 'use strict';
 var CFG = window.CONFIG || {};
-var VERSI = '2.9.0';
+var VERSI = '2.10.0';
 var ZONA = 'Asia/Jayapura';
 
 /* ======================= Utilitas ======================= */
@@ -60,9 +60,9 @@ function avatarHtml(me, ukuran) {
 }
 /** Tema warna per pengguna (disimpan di profil, berlaku di semua perangkat). */
 var Tema = {
-  // v2.6: Lavender = bawaan (tampilan baru); "Maritim klasik" = warna & latar FLEETIQ lama. Warna lain hanya mengganti warna utama.
-  BAWAAN: '#6A4BDB', MARITIM: '#6B2222',
-  PRESET: [['#6A4BDB', 'Lavender (bawaan)', '#3F9A68'], ['#6B2222', 'Maritim klasik', '#56744A'], ['#1F4E79', 'Biru laut', '#2F5D62'], ['#0E6655', 'Hijau toska', '#2C5F4A'], ['#7A4E12', 'Cokelat kayu', '#5F6B3A'],
+  // v2.10: Navy FLEETIQ (warna logo baru) = bawaan; Lavender (bawaan v2.6–v2.9) tetap bisa dipilih. "Maritim klasik" = warna & latar FLEETIQ lama.
+  BAWAAN: '#0B3D82', MARITIM: '#6B2222',
+  PRESET: [['#0B3D82', 'Navy FLEETIQ (bawaan)', '#F8B000'], ['#6A4BDB', 'Lavender', '#3F9A68'], ['#6B2222', 'Maritim klasik', '#56744A'], ['#1F4E79', 'Biru laut', '#2F5D62'], ['#0E6655', 'Hijau toska', '#2C5F4A'], ['#7A4E12', 'Cokelat kayu', '#5F6B3A'],
     ['#4A2C6B', 'Ungu malam', '#3E5A6B'], ['#B03A2E', 'Merah bata', '#4F6D4F'], ['#2E4053', 'Abu baja', '#3F5E5A'], ['#9C640C', 'Emas kuningan', '#3D5B4B']],
   hex: function (h) { var m = /^#?([0-9a-f]{6})$/i.exec(h || ''); if (!m) return null; var n = parseInt(m[1], 16); return [n >> 16, (n >> 8) & 255, n & 255]; },
   campur: function (h, ke, t) { var a = this.hex(h), b = this.hex(ke); if (!a || !b) return h; return '#' + a.map(function (v, i) { return ('0' + Math.round(v + (b[i] - v) * t).toString(16)).slice(-2); }).join(''); },
@@ -77,7 +77,7 @@ var Tema = {
       r.setProperty('--t-ungu', w); r.setProperty('--t-ungu-bg', this.campur(w, '#FFFFFF', .88)); r.setProperty('--fokus', '0 0 0 3px ' + rgba(.22));
     }
     if (document.body) { document.body.classList.toggle('tema-maritim', maritim); document.body.classList.toggle('padat', !!(pref && pref.padat)); }
-    var meta = document.querySelector('meta[name=theme-color]'); if (meta) meta.setAttribute('content', maritim ? '#F5EEE5' : '#F4F1EE');
+    var meta = document.querySelector('meta[name=theme-color]'); if (meta) meta.setAttribute('content', maritim ? '#F5EEE5' : '#0B3D82');
   }
 };
 function inisial(n) { return String(n || '?').split(/\s+/).filter(Boolean).slice(0, 2).map(function (x) { return x[0]; }).join('').toUpperCase(); }
@@ -572,6 +572,9 @@ var Berkas = {
       return T('berkas.unggah', { modul: modul, kapal_id: kapalId || '', ref_id: refId || '', data: data, nama: file.name });
     });
   },
+  /** v2.10: alamat dokumen di Google Drive (dibuka langsung; perlu akses ke folder FLEETIQ › Berkas di Drive pemilik). */
+  urlDrive: function (id) { return 'https://drive.google.com/file/d/' + encodeURIComponent(id) + '/view'; },
+  tautanDrive: function (id, teks, kls) { return '<a class="tautan-drive ' + (kls || '') + '" href="' + this.urlDrive(id) + '" target="_blank" rel="noopener" title="Buka dokumen di Google Drive">' + ikon('external-link', 'ik-s') + esc(teks || 'Buka') + '</a>'; },
   chip: function (id, nama, mime) { return '<span class="bk" data-bk="' + esc(id) + '">' + ikon(this.apakahVideo(mime) ? 'video' : 'file-text', 'ik-s') + '<a href="#" data-lihat-berkas="' + esc(id) + '" class="potong">' + esc(nama || id) + '</a><button type="button" class="tbl tbl-hantu tbl-kecil tbl-ikon" data-hapus-berkas="' + esc(id) + '" aria-label="Hapus">' + ikon('x', 'ik-s') + '</button></span>'; },
   /** Video & berkas besar: ambil per potongan lalu putar di jendela sendiri. */
   lihatBertahap: function (b, id, w) {

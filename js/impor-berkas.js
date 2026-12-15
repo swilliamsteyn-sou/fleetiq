@@ -1,8 +1,11 @@
-/* FLEETIQ v2.9.0 — Impor Berkas Massal.
+/* FLEETIQ v2.9.0 — Impor Berkas Massal. v2.10: tanggal terbit & berlaku s.d. data disamakan dengan tanggal dokumen (nama berkas).
  * Pilih folder di laptop → nama berkas dicocokkan otomatis dengan data FleetIQ → periksa & koreksi di tabel →
  * unggah satu per satu (berkas > 5 MB lewat jalur bertahap) dan tempel ke sertifikat/dokumen (imporBerkas.terapkan).
  *  - Sertifikat kapal : <folder induk>/<NAMA KAPAL>/<nama sertifikat bebas>.pdf  (subfolder = kapal)
  *  - Dokumen kru      : NAMA_JENIS_TANGGAL.pdf, mis. BUDI SANTOSO_COC-ANT-III_2019-05-12.pdf
+ *  - Dua tanggal di nama berkas = tanggal terbit dan tanggal berlaku s.d. (mis. ERANA_SKKP_2026-04-21_2027-04-21.pdf).
+ *    Satu tanggal: sertifikat kapal = tanggal berlaku s.d. (permanen = tanggal terbit); dokumen kru mengikuti jenisnya.
+ *    PERMANEN di nama berkas = tanpa tanggal berlaku s.d. Tanggal yang tidak ada di nama berkas diambil dari data, atau diperkirakan dan ditandai untuk dicek.
  * Impor yang terputus bisa diulang: berkas yang sudah terunggah (nama + ukuran sama) tidak diunggah lagi. */
 'use strict';
 var ImporBerkas = {
@@ -60,6 +63,13 @@ var ImporBerkas = {
     if (t.getUTCDate() !== p[2]) t = new Date(Date.UTC(p[0], p[1] + n, 0));
     t.setUTCDate(t.getUTCDate() - 1); return t.toISOString().slice(0, 10);
   },
+  /** Kebalikan tambahBulan: tanggal terbit perkiraan dari tanggal berlaku s.d. */
+  kurangBulan: function (iso, n) {
+    if (!iso || !n) return ''; var p = iso.split('-').map(Number), t = new Date(Date.UTC(p[0], p[1] - 1 - n, p[2]));
+    if (t.getUTCDate() !== p[2]) t = new Date(Date.UTC(p[0], p[1] - n, 0));
+    t.setUTCDate(t.getUTCDate() + 1); return t.toISOString().slice(0, 10);
+  },
+  selisih: function (a, b) { return Math.abs((Date.parse(a) - Date.parse(b)) / 864e5); },
   /** JENIS pada nama dokumen kru → { jenis: KRU|PKL|BUKU|LEWATI, kode, level, tglAkhir (tanggal di nama = tanggal berakhir) } */
   jenisKru: function (j, D) {
     var J = String(j || '').toUpperCase().replace(/[\s.]+/g, '-').replace(/-+/g, '-'), m;
@@ -141,11 +151,14 @@ var ImporBerkas = {
       } else { self.uraiKru(r, nama); rows.push(r); }
     });
     // berkas ganda untuk data yang sama: yang pertama dilampirkan, sisanya dilewati (bisa diubah)
-    var dipakai = {};
+    // v2.10: bila beberapa berkas mengarah ke data yang sama, yang bertanggal paling baru dipakai
+    var dipakai = {}, kunciTgl = function (r) { return (r.tgl_kedaluwarsa || '') + '|' + (r.tgl_terbit || ''); };
     rows.forEach(function (r) {
-      if (r.mode !== 'LAMPIR' || !r.target_id) return;
-      if (dipakai[r.target_id]) { r.mode = 'LEWATI'; r.alasan = 'Data yang sama sudah mendapat berkas ' + dipakai[r.target_id] + '. Ubah tindakan bila berkas ini yang benar.'; r.cek = true; }
-      else dipakai[r.target_id] = r.nama;
+      if ((r.mode !== 'LAMPIR' && !(r.mode === 'BARU' && r.ganti_lama)) || !(r.target_id || r.ganti_lama)) return;
+      var key = r.target_id || r.ganti_lama, ada = dipakai[key];
+      if (!ada) { dipakai[key] = r; return; }
+      var kalah = kunciTgl(r) > kunciTgl(ada) ? ada : r; if (kalah === ada) dipakai[key] = r;
+      kalah.mode = 'LEWATI'; kalah.cek = true; kalah.alasan = 'Data yang sama sudah mendapat berkas yang lebih baru (' + dipakai[key].nama + '). Ubah tindakan bila berkas ini yang benar.';
     });
     rows.forEach(function (r) { self.nilai(r); });
     return rows;
@@ -156,12 +169,25 @@ var ImporBerkas = {
     r.kapal_id = kp.id; if (!kp.id && kp.saran) r.alasan = 'Kapal tidak pasti (folder "' + (seg[seg.length - 1] || '') + '"). Pilih kapalnya.';
     r.kode = kode || ''; if (!r.kode) r.alasan = 'Jenis sertifikat tidak dikenali dari nama berkas. Pilih jenisnya.';
     var t = this.tanggal(nama); r.tgl_file = t;
+    r.permanen = /\bPERMANEN(T)?\b|\bSEUMUR HIDUP\b/.test(' ' + this.normal(nama) + ' ');
     this.saranTarget(r);
+  },
+  /** Tanggal dokumen menurut nama berkas: { A: terbit, B: berlaku s.d., perm }. */
+  tglNama: function (r) {
+    var t = (r.tgl_file || []).slice(0, 2), k = this.katalog(r), o = { A: '', B: '', perm: !!r.permanen };
+    if (t.length === 2) { o.A = t[0] < t[1] ? t[0] : t[1]; o.B = t[0] < t[1] ? t[1] : t[0]; }
+    else if (t.length === 1) {
+      if (r.jenis === 'KAPAL') { if (o.perm || (k && k.perilaku === 'PERMANEN')) o.A = t[0]; else o.B = t[0]; }
+      else if (r.tgl_akhir_nama) o.B = t[0]; else o.A = t[0];
+    }
+    if (o.perm) o.B = '';
+    return o;
   },
   uraiKru: function (r, nama) {
     var D = this.S.D, base = nama.replace(/\.[^.]+$/, '').replace(/\s*\(\d+\)$/, ''), p = base.split('_').map(function (x) { return x.trim(); }).filter(Boolean);
     var tglTeks = '', jenisTeks = '', namaTeks = '';
-    if (p.length >= 3) { tglTeks = p[p.length - 1]; jenisTeks = p[p.length - 2]; namaTeks = p.slice(0, -2).join(' '); if (!this.tanggal(tglTeks).length) { jenisTeks = p.slice(1).join('-'); namaTeks = p[0]; tglTeks = ''; } }
+    if (p.length >= 4 && this.tanggal(p[p.length - 1]).length && this.tanggal(p[p.length - 2]).length) { tglTeks = p[p.length - 2] + ' ' + p[p.length - 1]; jenisTeks = p[p.length - 3]; namaTeks = p.slice(0, -3).join(' '); }
+    else if (p.length >= 3) { tglTeks = p[p.length - 1]; jenisTeks = p[p.length - 2]; namaTeks = p.slice(0, -2).join(' '); if (!this.tanggal(tglTeks).length) { jenisTeks = p.slice(1).join('-'); namaTeks = p[0]; tglTeks = ''; } }
     else if (p.length === 2) { namaTeks = p[0]; jenisTeks = p[1]; }
     else { namaTeks = base; r.alasan = 'Nama berkas tidak berpola NAMA_JENIS_TANGGAL.'; }
     var tt = this.tanggal(tglTeks || ''); if (!tt.length && jenisTeks) tt = this.tanggal(jenisTeks);
@@ -172,8 +198,7 @@ var ImporBerkas = {
     var k = this.cariKru(namaTeks, D);
     if (k.s >= .82) r.crew_id = k.id; else if (k.s >= .6) { r.saran_kru = k.id; r.alasan = (r.alasan ? r.alasan + ' ' : '') + 'Nama "' + namaTeks + '" mirip ' + ((this.petaKru()[k.id] || {}).nama || '') + ', mohon pastikan.'; }
     else if (r.mode !== 'LEWATI') r.alasan = (r.alasan ? r.alasan + ' ' : '') + 'Kru "' + namaTeks + '" belum ada di FleetIQ. Tambahkan kru dulu atau pilih kru yang benar.';
-    if (tt.length) { if (j.tglAkhir) r.tgl_kedaluwarsa = tt[0]; else r.tgl_terbit = tt[0]; }
-    r.tgl_file = tt; r.tgl_akhir_nama = !!j.tglAkhir;
+    r.tgl_file = tt; r.tgl_akhir_nama = !!j.tglAkhir; r.permanen = /PERMANEN/.test(String(jenisTeks + ' ' + tglTeks).toUpperCase());
     if (r.mode !== 'LEWATI') this.saranTarget(r);
   },
   petaKru: function () { var S = this.S; if (!S._pk) { S._pk = {}; (S.D.kru || []).forEach(function (k) { S._pk[k.crew_id] = k; }); } return S._pk; },
@@ -188,25 +213,52 @@ var ImporBerkas = {
     if (r.kode === 'CC-COC' && r.level && c.length > 1) { var nl = function (v) { return String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); }, lv = c.filter(function (s) { return nl(s.level) === nl(r.level); }); if (lv.length) c = lv; }
     return c.map(function (s) { return { id: s.sertifikat_id, nomor: s.nomor, terbit: s.tgl_terbit, akhir: s.tgl_kedaluwarsa, berkas: s.berkas_id, level: s.level }; });
   },
-  /** Pilih tindakan otomatis: lampirkan ke data yang ada, atau buat data baru bila tanggal di nama berkas lebih baru. */
+  /** Pilih tindakan otomatis dan isi tanggal dokumen.
+   *  v2.10: tanggal di nama berkas = tanggal dokumen; data FleetIQ disamakan dengannya (Lampirkan + sesuaikan tanggal).
+   *  Tanggal yang tidak ada di nama berkas diambil dari data bila masih cocok, selain itu diperkirakan dari masa berlaku katalog (perlu dicek). */
   saranTarget: function (r) {
-    if (r.manual.mode) return;
-    var c = this.kandidat(r), t = r.tgl_file || [];
-    if (!c.length) { r.target_id = ''; r.mode = r.jenis === 'BUKU' ? 'LEWATI' : 'BARU'; if (r.jenis === 'BUKU' && (r.crew_id)) r.alasan = 'Kru ini belum punya data buku pelaut. Catat di menu Buku Pelaut dulu.'; return; }
+    if (r.manual.mode) { this.isiTanggal(r); return; }
+    var c = this.kandidat(r), n = this.tglNama(r);
+    r.cek = false; r.ganti_lama = '';
+    if (!c.length) { r.target_id = ''; r.mode = r.jenis === 'BUKU' ? 'LEWATI' : 'BARU'; if (r.jenis === 'BUKU' && (r.crew_id)) r.alasan = 'Kru ini belum punya data buku pelaut. Catat di menu Buku Pelaut dulu.'; this.isiTanggal(r); return; }
     var x = c[0]; r.target_id = x.id;
-    var cocok = !t.length || t.some(function (d) { return d === x.terbit || d === x.akhir; });
-    if (r.jenis === 'KAPAL' && !cocok) {
-      // tanggal di nama sertifikat kapal biasanya tanggal berakhir (kadang tanggal terbit)
-      var d0 = t[t.length - 1];
-      if (x.akhir && d0 > x.akhir) { r.mode = 'BARU'; r.tgl_kedaluwarsa = d0; r.info = 'Tanggal di nama berkas (' + tgl(d0) + ') setelah masa berlaku data aktif (' + tgl(x.akhir) + '): kemungkinan sertifikat baru.'; }
-      else if (x.terbit && d0 < x.terbit) { r.mode = 'LEWATI'; r.cek = true; r.alasan = 'Tanggal di nama berkas (' + tgl(d0) + ') sebelum tanggal terbit data aktif (' + tgl(x.terbit) + '): kemungkinan versi lama.'; }
-      else { r.mode = 'LAMPIR'; r.info = 'Tanggal di nama berkas (' + tgl(d0) + ') berbeda dengan data aktif' + (x.akhir ? ' (berlaku s.d. ' + tgl(x.akhir) + ')' : '') + '.'; }
-      return;
-    }
-    var lebihBaru = t.length && !cocok && (r.tgl_akhir_nama ? (x.akhir && t[0] > x.akhir) : (x.terbit ? t[0] > x.terbit : true));
-    if (lebihBaru && r.jenis !== 'BUKU') { r.mode = 'BARU'; r.ganti_lama = x.id; }
-    else if (t.length && !cocok) { r.mode = 'LEWATI'; r.alasan = 'Tanggal di nama berkas (' + tgl(t[0]) + ') lebih lama dari data aktif (' + tgl(r.tgl_akhir_nama ? x.akhir : x.terbit) + '): kemungkinan versi lama.'; r.cek = true; }
+    var dNama = n.B || n.A;
+    // dokumen lebih lama dari data aktif → kemungkinan versi lama
+    var lama = dNama && x.terbit && (n.B ? n.B <= x.terbit : n.A < x.terbit);
+    if (lama) { r.mode = 'LEWATI'; r.cek = true; r.alasan = 'Tanggal di nama berkas (' + tgl(dNama) + ') sebelum tanggal terbit data aktif (' + tgl(x.terbit) + '): kemungkinan versi lama. Ubah tindakan bila berkas ini yang terbaru.'; return; }
+    // dokumen kru yang lebih baru → data baru (versi lama menjadi riwayat), sesuai alur perpanjangan biasa
+    var lebihBaru = r.jenis !== 'KAPAL' && r.jenis !== 'BUKU' && dNama && (n.B ? (x.akhir && n.B > x.akhir && (!n.A || !x.terbit || n.A > x.terbit)) : (x.terbit ? n.A > x.terbit : false));
+    if (lebihBaru) { r.mode = 'BARU'; r.ganti_lama = x.id; }
     else r.mode = 'LAMPIR';
+    this.isiTanggal(r);
+  },
+  /** Isi tanggal terbit & berlaku s.d. baris (r.tgl_terbit, r.tgl_kedaluwarsa) dan tanda perkiraan (r.est). Isian manual tidak ditimpa. */
+  isiTanggal: function (r) {
+    var n = this.tglNama(r), k = this.katalog(r), bulan = k && k.bulan ? k.bulan : 0;
+    var x = r.mode === 'LAMPIR' ? this.kandidat(r).filter(function (y) { return y.id === r.target_id; })[0] : null;
+    var berkala = r.jenis === 'PKL' || (k ? k.perilaku === 'BERKALA' : r.jenis !== 'BUKU');
+    r.est = r.est || {}; var m = r.manual;
+    var A = m.tgl_terbit ? r.tgl_terbit : n.A, B = m.tgl_kedaluwarsa ? r.tgl_kedaluwarsa : n.B, eA = false, eB = false;
+    if (!B && !n.perm) {
+      if (x && x.akhir && (!A || !x.terbit || A === x.terbit)) B = x.akhir;
+      else if (A && berkala && bulan) { B = this.tambahBulan(A, bulan); eB = true; if (x && x.akhir && this.selisih(B, x.akhir) <= 45) { B = x.akhir; eB = false; } }
+      else if (x && x.akhir && !A) B = x.akhir;
+    }
+    if (!A) {
+      if (x && x.terbit && (!B || B === x.akhir || (x.terbit < B && (!bulan || this.selisih(this.kurangBulan(B, bulan), x.terbit) <= 45)))) A = x.terbit;
+      else if (B && bulan && !n.perm) { A = this.kurangBulan(B, bulan); eA = true; }
+      else if (x && x.terbit && (!B || x.terbit < B)) { A = x.terbit; eA = !!B && B !== x.akhir; }
+    }
+    if (!m.tgl_terbit) { r.tgl_terbit = A || ''; r.est.terbit = eA; } else r.est.terbit = false;
+    if (!m.tgl_kedaluwarsa) { r.tgl_kedaluwarsa = n.perm ? '' : (B || ''); r.est.akhir = eB; } else r.est.akhir = false;
+    r.perkiraan = !!(r.est.terbit || r.est.akhir);
+    this.hitungUbah(r, x);
+  },
+  /** Perubahan data yang akan terjadi bila baris LAMPIR diunggah: [[label, lama, baru]]. */
+  hitungUbah: function (r, x) {
+    if (x === undefined) x = r.mode === 'LAMPIR' ? this.kandidat(r).filter(function (y) { return y.id === r.target_id; })[0] : null;
+    r.ubahData = !x || r.mode !== 'LAMPIR' ? [] : [[r.jenis === 'PKL' ? 'Mulai' : 'Terbit', x.terbit, r.tgl_terbit], [r.jenis === 'PKL' ? 'Berakhir' : 'Berlaku s.d.', x.akhir, r.tgl_kedaluwarsa]]
+      .filter(function (u, i) { return (u[2] || '') !== (u[1] || '') && (u[2] || (i === 1 && r.permanen)); });
   },
   /** Hitung ulang status baris: SIAP / CEK / LEWATI (+ catatan alasan). */
   nilai: function (r) {
@@ -221,15 +273,16 @@ var ImporBerkas = {
       var t = this.kandidat(r).filter(function (x) { return x.id === r.target_id; })[0];
       if (!t) c.push('Pilih data tujuan.');
       else if (t.berkas && !r.ganti) c.push('Data tujuan sudah punya berkas. Centang "ganti" untuk menimpa, atau lewati.');
+      if (r.tgl_terbit && r.tgl_kedaluwarsa && r.tgl_kedaluwarsa <= r.tgl_terbit) c.push('Tanggal berlaku s.d. harus setelah tanggal terbit.');
     } else if (r.mode === 'BARU') {
       if (r.jenis === 'BUKU') c.push('Buku pelaut baru dicatat di menu Buku Pelaut.');
       var berkala = r.jenis === 'PKL' || (k && k.perilaku === 'BERKALA');
-      if (r.jenis === 'KRU' && berkala && !r.tgl_kedaluwarsa && r.tgl_terbit && k && k.bulan && !r.manual.tgl_kedaluwarsa) { r.tgl_kedaluwarsa = this.tambahBulan(r.tgl_terbit, k.bulan); r.perkiraan = true; }
       if ((r.jenis === 'KAPAL' || r.jenis === 'PKL') && !r.nomor) c.push('Isi nomor ' + (r.jenis === 'PKL' ? 'PKL' : 'sertifikat') + '.');
       if (r.jenis === 'KAPAL' && !r.tgl_terbit) c.push('Isi tanggal terbit.');
       if (berkala && !r.tgl_kedaluwarsa) c.push('Isi tanggal berlaku s.d.');
       if (r.tgl_terbit && r.tgl_kedaluwarsa && r.tgl_kedaluwarsa <= r.tgl_terbit) c.push('Tanggal berlaku s.d. harus setelah tanggal terbit.');
     } else c.push('Pilih tindakan.');
+    if (!c.length && r.perkiraan && !r.manual.okTgl) c.push('Tanggal ' + [r.est.terbit ? 'terbit' : '', r.est.akhir ? 'berlaku s.d.' : ''].filter(Boolean).join(' dan ') + ' tidak ada di nama berkas' + (k && k.bulan ? ' (diperkirakan dari masa berlaku ' + k.bulan + ' bulan)' : ' (diambil dari data lama)') + '. Cocokkan dengan scan, ubah bila perlu, lalu klik "Tanggal sudah benar".');
     r.catatan = c.length ? c : (r.alasan && r.cek ? [r.alasan] : []);
     r.status = c.length ? 'CEK' : 'SIAP';
     if (r.status === 'SIAP' && r.alasan && !r.manual.ok && /mirip|pastikan/.test(r.alasan)) { r.status = 'CEK'; r.catatan = [r.alasan]; }
@@ -259,16 +312,17 @@ var ImporBerkas = {
         : '<span class="sub">' + esc([kand[0].level, kand[0].nomor || 'tanpa nomor'].filter(Boolean).join(' ')) + (kand[0].terbit ? ' · terbit ' + tgl(kand[0].terbit) : '') + (kand[0].akhir ? ' · s.d. ' + tgl(kand[0].akhir) : '') + '</span>');
       var tj = kand.filter(function (x) { return x.id === r.target_id; })[0];
       if (tj && tj.berkas) tindakan += '<label class="cek kecil mt-s"><input type="checkbox" data-f="ganti"' + (r.ganti ? ' checked' : '') + dis + '> ganti berkas lama</label>';
+      tindakan += this.isianTgl(r, dis);
+      if ((r.ubahData || []).length) tindakan += '<span class="sub ib-ubah">' + ikon('pencil', 'ik-s') + ' Data disamakan: ' + r.ubahData.map(function (u) { return esc(u[0]) + ' ' + (u[1] ? tgl(u[1]) : '–') + ' → ' + (u[2] ? tgl(u[2]) : 'permanen'); }).join('; ') + '</span>';
     }
     if (r.mode === 'BARU') {
-      var akhirLbl = r.jenis === 'PKL' ? 'Berakhir' : 'Berlaku s.d.';
       tindakan += '<div class="ib-isi mt-s">' + (r.jenis === 'KAPAL' || r.jenis === 'PKL' || r.jenis === 'KRU' ? '<input class="in in-kecil" data-f="nomor" placeholder="Nomor' + (r.jenis === 'KRU' ? ' (opsional)' : '') + '" value="' + esc(r.nomor || '') + '"' + dis + '>' : '') +
-        '<label class="kecil">' + (r.jenis === 'PKL' ? 'Mulai' : 'Terbit') + '<input class="in in-kecil" type="date" data-f="tgl_terbit" value="' + esc(r.tgl_terbit || '') + '"' + dis + '></label>' +
-        '<label class="kecil">' + akhirLbl + (r.perkiraan ? ' <span class="redup">(perkiraan)</span>' : '') + '<input class="in in-kecil" type="date" data-f="tgl_kedaluwarsa" value="' + esc(r.tgl_kedaluwarsa || '') + '"' + dis + '></label></div>' +
+        this.isianTgl(r, dis, true) + '</div>' +
         (r.ganti_lama ? '<span class="sub">Data lama dengan jenis sama menjadi riwayat.</span>' : '');
     }
     var cat = (r.catatan || []).length ? '<ul class="ib-catatan">' + r.catatan.map(function (c) { return '<li>' + esc(c) + '</li>'; }).join('') + '</ul>' : '';
     if (r.status === 'CEK' && r.alasan && /mirip|pastikan/.test(r.alasan) && !r.manual.ok) cat += '<button class="tbl tbl-kecil mt-s" data-aksi="ibOk" data-i="' + r.i + '"' + dis + '>' + ikon('check', 'ik-s') + 'Sudah benar</button>';
+    else if (r.status === 'CEK' && r.perkiraan && !r.manual.okTgl && (r.catatan || []).length === 1) cat += '<button class="tbl tbl-kecil mt-s" data-aksi="ibOkTgl" data-i="' + r.i + '"' + dis + '>' + ikon('check', 'ik-s') + 'Tanggal sudah benar</button>';
     if (r.info && (r.status === 'SIAP' || r.status === 'CEK')) cat += '<span class="sub">' + esc(r.info) + '</span>';
     if (r.status === 'SELESAI' || r.status === 'GAGAL') cat = '<span class="sub">' + esc(r.pesan || '') + '</span>';
     if (r.status === 'PROSES') cat = '<div class="bar mt-s"><i style="width:' + (r.progres || 2) + '%"></i></div>';
@@ -276,10 +330,20 @@ var ImporBerkas = {
       '<td data-l="' + (r.jenis === 'KAPAL' ? 'Kapal' : 'Kru') + '">' + siapa + '</td><td data-l="Jenis">' + jenisSel + '</td><td data-l="Tindakan">' + tindakan + '</td>' +
       '<td data-l="Status"><span class="pil p-' + st[1] + '">' + st[0] + '</span>' + cat + '</td></tr>';
   },
+  /** Isian tanggal terbit & berlaku s.d. (dipakai Lampirkan dan Data baru). */
+  isianTgl: function (r, dis, dalam) {
+    var k = this.katalog(r), perm = r.permanen || (r.jenis === 'KAPAL' && k && k.perilaku === 'PERMANEN' && !r.tgl_kedaluwarsa);
+    var est = function (x) { return x ? ' <span class="ib-est">perkiraan</span>' : ''; };
+    var h = '<label class="kecil">' + (r.jenis === 'PKL' ? 'Mulai' : 'Terbit') + est(r.est && r.est.terbit) + '<input class="in in-kecil" type="date" data-f="tgl_terbit" value="' + esc(r.tgl_terbit || '') + '"' + dis + '></label>' +
+      '<label class="kecil">' + (r.jenis === 'PKL' ? 'Berakhir' : 'Berlaku s.d.') + est(r.est && r.est.akhir) + (perm ? '<span class="in in-kecil ib-perm">Permanen</span>' : '<input class="in in-kecil" type="date" data-f="tgl_kedaluwarsa" value="' + esc(r.tgl_kedaluwarsa || '') + '"' + dis + '>') + '</label>';
+    return dalam ? h : '<div class="ib-isi mt-s">' + h + '</div>';
+  },
   ringkas: function () {
     var h = this.hitung(), S = this.S, f = S.saring || 'SEMUA';
     var chip = function (k, l) { return '<button class="chip' + (f === k ? ' aktif' : '') + '" data-aksi="ibSaring" data-v="' + k + '">' + l + ' (' + h[k] + ')</button>'; };
-    return '<div class="chips">' + chip('SEMUA', 'Semua') + chip('SIAP', 'Siap') + chip('CEK', 'Perlu dicek') + chip('LEWATI', 'Dilewati') + (h.SELESAI || h.GAGAL || S.jalan ? chip('SELESAI', 'Selesai') + chip('GAGAL', 'Gagal') : '') + '</div>';
+    var nEst = (S.rows || []).filter(function (r) { return r.status === 'CEK' && r.perkiraan && !r.manual.okTgl; }).length;
+    return '<div class="chips">' + chip('SEMUA', 'Semua') + chip('SIAP', 'Siap') + chip('CEK', 'Perlu dicek') + chip('LEWATI', 'Dilewati') + (h.SELESAI || h.GAGAL || S.jalan ? chip('SELESAI', 'Selesai') + chip('GAGAL', 'Gagal') : '') +
+      (nEst && !S.jalan ? '<button class="chip" data-aksi="ibOkTglSemua" title="Tandai semua tanggal perkiraan sudah dicocokkan dengan scan">' + ikon('check', 'ik-s') + ' Tanggal perkiraan sudah benar (' + nEst + ')</button>' : '') + '</div>';
   },
   tabel: function () {
     var S = this.S, f = S.saring || 'SEMUA', self = this, rows = (S.rows || []).filter(function (r) { return f === 'SEMUA' || r.status === f || (f === 'SELESAI' && r.status === 'PROSES'); });
@@ -290,8 +354,8 @@ var ImporBerkas = {
     var S = this.S, D = S.D, h = this.hitung(), tab = S.tab;
     var bolehTab = { KAPAL: D.boleh.kapal, KRU: D.boleh.kru };
     var petunjuk = tab === 'KAPAL'
-      ? '<b>Susunan folder:</b> pilih folder induk (mis. <code>SERTIFIKAT KAPAL</code>) yang berisi <b>satu subfolder per kapal</b>. Nama subfolder dicocokkan dengan nama kapal, nama berkas dengan jenis sertifikat (SKKP, Klas Lambung, Garis Muat, Surat Laut, Safe Manning, dst.). Tanggal di nama berkas dipakai bila ada.'
-      : '<b>Nama berkas:</b> <code>NAMA_JENIS_TANGGAL</code>, mis. <code>BUDI SANTOSO_COC-ANT-III_2019-05-12.pdf</code>. JENIS: COC-ANT/ATT-tingkat, COE, BST, AFF, SCRB, MCU, RATING-ABLE-DECK/ENGINE, RATING-FORMING-DECK/ENGINE, PKL, BUKU. Tanggal COE & MCU dibaca sebagai tanggal berakhir, lainnya tanggal terbit. KTP dilewati.';
+      ? '<b>Susunan folder:</b> pilih folder induk (mis. <code>SERTIFIKAT KAPAL</code>) yang berisi <b>satu subfolder per kapal</b>. Nama subfolder dicocokkan dengan nama kapal, nama berkas dengan jenis sertifikat (SKKP, Klas Lambung, Garis Muat, Surat Laut, Safe Manning, dst.). Tanggal di nama berkas menjadi tanggal data: satu tanggal = berlaku s.d., dua tanggal = terbit lalu berlaku s.d. (mis. <code>ERANA_SKKP_2026-04-21_2027-04-21.pdf</code>), <code>PERMANEN</code> = tanpa masa berlaku.'
+      : '<b>Nama berkas:</b> <code>NAMA_JENIS_TANGGAL</code>, mis. <code>BUDI SANTOSO_COC-ANT-III_2019-05-12.pdf</code>. JENIS: COC-ANT/ATT-tingkat, COE, BST, AFF, SCRB, MCU, RATING-ABLE-DECK/ENGINE, RATING-FORMING-DECK/ENGINE, PKL, BUKU. Tanggal COE & MCU dibaca sebagai tanggal berakhir, lainnya tanggal terbit; dua tanggal (<code>NAMA_JENIS_TERBIT_BERAKHIR</code>) mengisi keduanya. Tanggal data disamakan dengan dokumen. KTP dilewati.';
     var ada = (S.rows || []).length;
     return '<div class="kepala-hal"><div><h1>Impor Berkas Massal</h1><p>Masukkan banyak scan sertifikat kapal dan dokumen kru dari folder laptop sekaligus. Periksa usulan pencocokan, lalu unggah.</p></div>' +
       '<div class="baris bungkus"><a class="tbl" href="#/' + (tab === 'KAPAL' ? 'sertifikat' : 'kru') + '">' + ikon('arrow-left') + 'Kembali</a></div></div>' +
@@ -351,14 +415,18 @@ var ImporBerkas = {
     return unggah.then(function (b) {
       delete S.janji[kunci];
       D.berkas_ada[kunci] = { berkas_id: b.berkas_id, ref_id: lama ? lama.ref_id : '' };
-      if (lama && lama.ref_id && r.mode === 'LAMPIR' && lama.ref_id === r.target_id) return { id: r.target_id, aksi: 'SUDAH' };
+      if (lama && lama.ref_id && r.mode === 'LAMPIR' && lama.ref_id === r.target_id && !(r.ubahData || []).length) return { id: r.target_id, aksi: 'SUDAH' };
       var data = { kapal_id: r.kapal_id, crew_id: r.crew_id, kode_jenis: r.kode, level: r.level || '', nomor: r.nomor || '', nomor_pkl: r.nomor || '', tgl_terbit: r.tgl_terbit || '', tgl_kedaluwarsa: r.tgl_kedaluwarsa || '',
-        tgl_mulai: r.tgl_terbit || '', tgl_berakhir: r.tgl_kedaluwarsa || '', catatan: r.perkiraan ? 'Tanggal berlaku s.d. perkiraan dari masa berlaku indikatif' : '' };
+        tgl_mulai: r.tgl_terbit || '', tgl_berakhir: r.tgl_kedaluwarsa || '', catatan: '' };
+      if (r.mode === 'LAMPIR') { data.nomor = ''; data.nomor_pkl = ''; }
       if (r.jenis === 'PKL') { var pk = self.petaKru()[r.crew_id] || {}; data.kapal_id = pk.kapal_id || ''; data.kode_jabatan = pk.kode_jabatan || ''; }
-      return T('imporBerkas.terapkan', { berkas_id: b.berkas_id, jenis: r.jenis, mode: r.mode, target_id: r.mode === 'LAMPIR' ? r.target_id : (r.ganti_lama || ''), ganti: !!r.ganti, data: data }, { sesudah: [] });
+      data.permanen = !!r.permanen;
+      if (r.perkiraan) data.catatan = 'Tanggal ' + [r.est.terbit ? 'terbit' : '', r.est.akhir ? 'berlaku s.d.' : ''].filter(Boolean).join(' & ') + ' diperkirakan saat impor massal, dicek oleh pengguna';
+      return T('imporBerkas.terapkan', { berkas_id: b.berkas_id, jenis: r.jenis, mode: r.mode, target_id: r.mode === 'LAMPIR' ? r.target_id : (r.ganti_lama || ''), ganti: !!r.ganti, sesuaikan: r.mode === 'LAMPIR', data: data }, { sesudah: [] });
     }).then(function (h) {
       r.status = 'SELESAI'; r.hasil_id = h.id;
-      r.pesan = h.aksi === 'SUDAH' ? 'Sudah terpasang sebelumnya (' + h.id + ')' : h.aksi === 'LAMPIR' ? 'Dilampirkan ke ' + h.id + (h.diganti ? ' (berkas lama diganti)' : '') : 'Data baru ' + h.id + (h.menggantikan ? ', menggantikan ' + h.menggantikan : '');
+      var ds = h.disesuaikan && Object.keys(h.disesuaikan).length;
+      r.pesan = h.aksi === 'SUDAH' ? 'Sudah terpasang sebelumnya (' + h.id + ')' : h.aksi === 'LAMPIR' ? 'Dilampirkan ke ' + h.id + (h.diganti ? ' (berkas lama diganti)' : '') + (ds ? '; tanggal data disamakan' : '') : 'Data baru ' + h.id + (h.menggantikan ? ', menggantikan ' + h.menggantikan : '');
       self.catatLokal(r);
     }).catch(function (er) {
       r.status = 'GAGAL'; r.pesan = (er && er.message) || 'Gagal';
@@ -369,7 +437,8 @@ var ImporBerkas = {
   catatLokal: function (r) {
     var D = this.S.D, nama = { KAPAL: 'sert_kapal', KRU: 'sert_kru', PKL: 'pkl', BUKU: 'buku' }[r.jenis], pk = { KAPAL: 'sertifikat_id', KRU: 'sertifikat_id', PKL: 'pkl_id', BUKU: 'buku_id' }[r.jenis];
     var arr = D[nama] || [];
-    if (r.mode === 'LAMPIR') arr.forEach(function (x) { if (x[pk] === r.target_id) x.berkas_id = 'ADA'; });
+    var kA = r.jenis === 'PKL' ? 'tgl_mulai' : 'tgl_terbit', kB = r.jenis === 'PKL' ? 'tgl_berakhir' : 'tgl_kedaluwarsa';
+    if (r.mode === 'LAMPIR') arr.forEach(function (x) { if (x[pk] === r.target_id) { x.berkas_id = 'ADA'; if (r.tgl_terbit) x[kA] = r.tgl_terbit; if (r.tgl_kedaluwarsa || r.permanen) x[kB] = r.permanen ? '' : r.tgl_kedaluwarsa; } });
     else {
       if (r.ganti_lama || r.jenis === 'KAPAL') D[nama] = arr = arr.filter(function (x) { return r.jenis === 'KAPAL' ? !(x.kapal_id === r.kapal_id && x.kode_jenis === r.kode) : x[pk] !== r.ganti_lama; });
       var o = { crew_id: r.crew_id, kapal_id: r.kapal_id, kode_jenis: r.kode, level: r.level, nomor: r.nomor, nomor_pkl: r.nomor, tgl_terbit: r.tgl_terbit, tgl_kedaluwarsa: r.tgl_kedaluwarsa, tgl_mulai: r.tgl_terbit, tgl_berakhir: r.tgl_kedaluwarsa, berkas_id: 'ADA' };
@@ -397,8 +466,12 @@ var ImporBerkas = {
       r.crew_id = hit.length ? hit[0].crew_id : ''; r.manual.ok = true; r.alasan = hit.length ? '' : r.alasan;
       r.manual.mode = false; this.saranTarget(r);
     } else if (f === 'kapal_id' || f === 'kode' || f === 'level') { r[f] = v; r.alasan = ''; r.manual.mode = false; this.saranTarget(r); }
-    else if (f === 'mode') { r.mode = v; r.manual.mode = true; if (v !== 'LEWATI') r.alasan = r.cek ? '' : r.alasan; r.cek = false; if (v === 'LAMPIR' && !r.target_id) { var k = this.kandidat(r); r.target_id = k[0] ? k[0].id : ''; } if (v === 'BARU') { var c = this.kandidat(r); r.ganti_lama = r.jenis !== 'KAPAL' && c[0] ? c[0].id : ''; } }
-    else { r[f] = v; if (f === 'tgl_kedaluwarsa') { r.manual.tgl_kedaluwarsa = true; r.perkiraan = false; } if (f === 'tgl_terbit' && r.perkiraan) { r.tgl_kedaluwarsa = ''; r.perkiraan = false; } }
+    else if (f === 'mode') { r.mode = v; r.manual.mode = true; if (v !== 'LEWATI') r.alasan = r.cek ? '' : r.alasan; r.cek = false; if (v === 'LAMPIR' && !r.target_id) { var k = this.kandidat(r); r.target_id = k[0] ? k[0].id : ''; } if (v === 'BARU') { var c = this.kandidat(r); r.ganti_lama = r.jenis !== 'KAPAL' && c[0] ? c[0].id : ''; } this.isiTanggal(r); }
+    else if (f === 'tgl_terbit' || f === 'tgl_kedaluwarsa') {
+      r[f] = v; r.manual[f] = !!v; this.isiTanggal(r);
+    }
+    else if (f === 'target_id') { r.target_id = v; this.isiTanggal(r); }
+    else r[f] = v;
     this.nilai(r); this.segarkanBaris(r);
   },
   pilih: function (files) {
@@ -436,6 +509,11 @@ Router.daftar('impor-berkas', {
       ctx.aksi.ibKosongkan = function () { S.rows = []; self.gambar(); };
       ctx.aksi.ibOk = function (el) { var i = +el.getAttribute('data-i'), r = S.rows.filter(function (x) { return x.i === i; })[0]; if (!r) return; r.manual.ok = true; r.alasan = ''; self.nilai(r); self.segarkanBaris(r); };
       ctx.aksi.ibSegarkan = function () { self.S = null; ctx.muatUlang(); };
+      ctx.aksi.ibOkTgl = function (el) { var i = +el.getAttribute('data-i'), r = S.rows.filter(function (x) { return x.i === i; })[0]; if (!r) return; r.manual.okTgl = true; self.nilai(r); self.segarkanBaris(r); };
+      ctx.aksi.ibOkTglSemua = function () {
+        var n = 0; S.rows.forEach(function (r) { if (r.status === 'CEK' && r.perkiraan && !r.manual.okTgl) { r.manual.okTgl = true; self.nilai(r); n++; } });
+        Toast.ok(n + ' baris: tanggal perkiraan diterima.'); var t = $('#isi [data-ib="tabel"]'); if (t) t.innerHTML = self.tabel(); self.segarkanBaris({ i: -1 });
+      };
     });
   }
 });
