@@ -65,8 +65,7 @@ var Shell = {
       h += '<a class="menu" href="#/' + m.id + '" data-menu="' + m.id + '" title="' + esc(m.l) + '">' + ikon(m.i) + '<span class="lbl">' + esc(m.l) + '</span></a>';
     });
     h += '</nav>';
-    // v2.6: kartu bantuan di bawah menu
-    h += '<div class="sisi-ajak lbl"><b>Butuh bantuan?</b><small>Tips navigasi cepat, inspeksi tanpa sinyal, dan ekspor laporan.</small><button class="tbl" data-aksi="bantuan">' + ikon('circle-help') + 'Buka bantuan</button></div>';
+    // v2.8: kartu "Butuh bantuan?" dihapus; Bantuan tetap ada di kaki halaman dan menu profil
     h += '<button class="ciutkan" data-aksi="ciutkan">' + ikon('chevrons-left') + '<span class="lbl">Ciutkan</span></button>';
     $('#sisi').innerHTML = h;
     var bawah = ['dashboard', 'kapal', 'inspeksi', 'temuan'].filter(function (id) { return menu.indexOf(id) >= 0; });
@@ -130,6 +129,7 @@ var Shell = {
         { t: Sesi.boot.me.nama + ' (' + Sesi.boot.me.username + ')', ikon: 'user', fn: function () { Router.pergi('#/akun'); } }, '-',
         { t: 'Profil, foto & warna', ikon: 'user-cog', fn: function () { Router.pergi('#/akun'); } },
         { t: 'Ganti kata sandi', ikon: 'key-round', fn: function () { Layar.modalGantiSandi(); } }].concat(PWA.prompt ? [{ t: 'Pasang aplikasi di perangkat', ikon: 'download', fn: function () { PWA.pasang(); } }] : []).concat([
+        { t: 'Bantuan', ikon: 'circle-help', fn: function () { Shell.aksi.bantuan(); } },
         { t: 'Segarkan data', ikon: 'refresh-cw', fn: function () { Data.hapusSemua(); Router.tampilkan(); Toast.info('Data dimuat ulang dari server.'); } },
         '-', { t: 'Keluar', ikon: 'log-out', bahaya: true, fn: function () { Layar.keluar(); } }
       ]));

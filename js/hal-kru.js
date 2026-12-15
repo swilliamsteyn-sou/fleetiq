@@ -257,6 +257,26 @@ var HalKru = {
     if (q.stdok === 'VALID' && !q.dari && !q.sampai) return dok.length > 0 && dok.every(function (x) { return x.s === 'VALID' || x.s === 'PERMANEN'; });
     return dok.some(function (x) { return HalKru.dokCocok(x, q); });
   },
+  /** v2.8: teks WhatsApp dokumen kru, dikelompokkan per jenis dokumen (A, B, C …).
+   *  Kelompok diurutkan dari tanggal berlaku paling awal (tanpa tanggal lebih dulu); baris: NAMA · KAPAL · Jabatan · berlaku s.d. */
+  teksWA: function (judul, meta, dok) {
+    var kel = {}, urut = [];
+    dok.forEach(function (o) { var n = o.x.n; if (!kel[n]) { kel[n] = []; urut.push(n); } kel[n].push(o); });
+    var kunci = function (o) { return o.x.t || ''; };
+    urut.forEach(function (n) { kel[n].sort(function (a, b) { return kunci(a).localeCompare(kunci(b)) || String(a.r.nama).localeCompare(String(b.r.nama)); }); });
+    urut.sort(function (a, b) { return kunci(kel[a][0]).localeCompare(kunci(kel[b][0])) || a.localeCompare(b, 'id'); });
+    var huruf = function (i) { var h = ''; i++; while (i > 0) { var m = (i - 1) % 26; h = String.fromCharCode(65 + m) + h; i = Math.floor((i - 1) / 26); } return h; };
+    var b = ['*' + judul + '*'];
+    meta.forEach(function (r) { b.push(r[0] + ': ' + teksPolos(r[1])); });
+    b.push('', '*Rincian dokumen kru*');
+    if (!urut.length) b.push('', '(tidak ada dokumen yang cocok dengan filter)');
+    urut.forEach(function (n, i) {
+      b.push('', '*' + huruf(i) + '. ' + n + '*');
+      kel[n].forEach(function (o, j) { b.push((j + 1) + '. ' + [o.r.nama, o.r.nama_kapal, o.r.jabatan, o.x.t].filter(function (v) { return v && v !== '-'; }).join(' · ')); });
+    });
+    b.push('', '', '_Dikirim dari FLEETIQ · ' + teksPolos(tgl(hariIni())) + ' ' + jamWIT() + ' WIT_');
+    return b.join('\n');
+  },
   /** Dokumen ekspor menu Kru: daftar kru + rincian dokumen sesuai filter status & rentang tanggal. */
   dokEkspor: function (rows, q) {
     var lbl = {}; HalKru.STATUS_DOK.forEach(function (x) { lbl[x[0]] = x[1]; });
@@ -276,8 +296,12 @@ var HalKru = {
       bagian.push({ judul: 'Rincian dokumen kru', waMaks: 60, tabel: { kepala: ['Nama', 'Kapal', 'Jabatan', 'Dokumen', 'Berlaku s.d.', 'Sisa hari', 'Status'],
         baris: dok.map(function (o) { return [o.r.nama, o.r.nama_kapal || '-', o.r.jabatan || '-', o.x.n, o.x.t || '', o.x.d == null ? '' : o.x.d, LABEL.dokumen[o.x.s] || o.x.s]; }) } });
     }
+    var hasil0 = null;
+    if (HalKru.aktifDok(q)) hasil0 = function (judul) { return HalKru.teksWA(judul, meta, dok); };
     var jNama = J.length === 1 ? '_' + J[0].replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '') : J.length > 1 ? '_' + J.length + '_jenis' : '';
-    return { judul: 'Daftar Kru' + (J.length === 1 ? ' · ' + J[0] : J.length > 1 ? ' · ' + J.length + ' jenis dokumen' : '') + (q.stdok ? ' · ' + (q.stdok === 'MASALAH' ? 'Dokumen bermasalah' : 'Dokumen ' + lbl[q.stdok]) : ''), lanskap: true, nama: 'Daftar_Kru' + jNama + (q.stdok ? '_' + q.stdok : '') + (q.dari || q.sampai ? '_' + (q.dari || 'awal') + '_sd_' + (q.sampai || 'akhir') : ''), meta: meta, bagian: bagian };
+    var dokE = { judul: 'Daftar Kru' + (J.length === 1 ? ' · ' + J[0] : J.length > 1 ? ' · ' + J.length + ' jenis dokumen' : '') + (q.stdok ? ' · ' + (q.stdok === 'MASALAH' ? 'Dokumen bermasalah' : 'Dokumen ' + lbl[q.stdok]) : ''), lanskap: true, nama: 'Daftar_Kru' + jNama + (q.stdok ? '_' + q.stdok : '') + (q.dari || q.sampai ? '_' + (q.dari || 'awal') + '_sd_' + (q.sampai || 'akhir') : ''), meta: meta, bagian: bagian };
+    if (hasil0) dokE.teksWA = hasil0(dokE.judul);
+    return dokE;
   },
   render: function (ctx) {
     bukaDariQ(ctx, 'buka', function (id) { Kru.detail(id); });

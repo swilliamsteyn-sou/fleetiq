@@ -945,3 +945,4 @@ body.padat .kpi { padding: 14px 80px 14px 18px; min-height: 96px; } body.padat .
   .pg-daftar { max-height: 46vh; }
   .pg-kaki .tbl { min-height: 42px; }
 }
+.fld[hidden] { display: none !important; }

@@ -8,7 +8,7 @@
 'use strict';
 
 var SpmDocx = {
-  TEMPLAT: './templat/checklist-spm-nr301.docx?v=' + (typeof VERSI !== 'undefined' ? VERSI : '2.7.0'),
+  TEMPLAT: './templat/checklist-spm-nr301.docx?v=' + (typeof VERSI !== 'undefined' ? VERSI : '2.8.0'),
   VERSI_TEMPLAT: ['2027.1'],                              // versi template SPM yang punya pemetaan ke formulir
   cocok: function (x) { return x && x.jenis_inspeksi === 'SPM' && this.VERSI_TEMPLAT.indexOf(String(x.versi_template)) >= 0; },
 

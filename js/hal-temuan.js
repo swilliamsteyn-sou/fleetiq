@@ -121,7 +121,7 @@ var Temuan = {
       var tl = d.tindak_lanjut;
       var kj = d.kejadian || [], mirip = d.mirip || [], prb = d.perbaikan || [], pgd = d.pengadaan || [];
       rec.setIsi((d.dialihkan_dari ? '<div class="kotak kotak-info mb">' + ikon('copy') + '<div>Temuan <b>' + esc(d.dialihkan_dari) + '</b> sudah digabung ke temuan ini (masalah yang sama).</div></div>' : '') +
-        '<div class="baris bungkus mb">' + klas(t.klasifikasi) + pil('temuan', t.status) + (t.lewat ? '<span class="pil p-tidak">' + ikon('clock', 'ik-s') + 'Lewat batas</span>' : '') + (t.jumlah_kejadian > 1 ? '<span class="lencana lencana-ulang" title="Masalah yang sama tercatat di beberapa inspeksi/laporan">Tercatat ' + t.jumlah_kejadian + '×</span>' : '') + '<span class="redup kecil">' + esc(t.temuan_id) + '</span></div>' +
+        '<div class="baris bungkus mb">' + klas(t.klasifikasi) + pil('temuan', t.status) + (t.lewat ? '<span class="pil p-tidak">' + ikon('clock', 'ik-s') + 'Lewat batas</span>' : '') + (t.jumlah_kejadian > 1 ? '<span class="lencana lencana-ulang" title="Masalah yang sama tercatat di beberapa inspeksi/laporan">Tercatat ' + t.jumlah_kejadian + '×</span>' : '') + '<span class="redup kecil">' + esc(t.temuan_id) + '</span>' + (b.ubah_status ? '<button class="tbl tbl-kecil" data-aksi="ubahStatus">' + ikon('pencil', 'ik-s') + 'Ubah batas waktu & status</button>' : '') + '</div>' +
         '<p style="font-size:16px;color:var(--espresso);margin:0 0 14px;white-space:pre-wrap">' + esc(t.uraian) + '</p>' +
         (t.alasan_klasifikasi ? '<p class="redup kecil" style="margin-top:-6px">Alasan klasifikasi: ' + esc(t.alasan_klasifikasi) + '</p>' : '') +
         '<div class="dl mb">' + dl.map(function (x) { return '<div><dt>' + x[0] + '</dt><dd>' + x[1] + '</dd></div>'; }).join('') + '</div>' +
@@ -158,6 +158,7 @@ var Temuan = {
       if (b.pengadaan && window.Inventaris) lain.push({ t: 'Ajukan kebutuhan pengadaan', ikon: 'send', fn: function () { Inventaris.formPengadaan({ kapal_id: t.kapal_id, sumber: 'TEMUAN', ref_id: t.temuan_id, uraian: 'Kebutuhan untuk perbaikan: ' + (t.komponen ? t.komponen + ' - ' : '') + t.uraian, prioritas: t.klasifikasi === 'CRITICAL' ? 'TINGGI' : 'SEDANG' }); } });
       if (b.inventaris) lain.push({ t: 'Perbarui peralatan di Inventaris', ikon: 'package', fn: function () { V21.perbaruiDariTemuan(t); } });
       if (b.taut_inventaris) lain.push({ t: d.inventaris && d.inventaris.inventaris_id ? 'Ganti tautan peralatan inventaris' : 'Tautkan ke peralatan inventaris', ikon: 'package', fn: function () { V21.tautkanInv(t); } });
+      if (b.ubah_status) lain.push({ t: 'Ubah batas waktu & status', ikon: 'calendar-clock', fn: function () { Temuan.ubahStatus(t, b); } });
       if (b.ubah) lain.push({ t: 'Ubah rincian', ikon: 'pencil', fn: function () { Temuan.form({ id: t.temuan_id, data: t }); } });
       if (b.klasifikasi) lain.push({ t: 'Ubah klasifikasi', ikon: 'flag', fn: function () { Temuan.ubahKlas(t); } });
       if (b.batal) lain.push({ t: 'Batalkan temuan', ikon: 'trash-2', bahaya: true, fn: function () { Temuan.batal(t); } });
@@ -173,6 +174,7 @@ var Temuan = {
         if (String(m.dibuat_pada) < String(t.dibuat_pada).slice(0, 10)) Temuan.gabung(tObj, mObj); else Temuan.gabung(mObj, tObj);
       };
       rec.aksi.tindak = function () { Temuan.tindak(t); };
+      rec.aksi.ubahStatus = function () { Temuan.ubahStatus(t, b); };
       rec.aksi.terima = function (el) { Temuan.verifikasi(t, 'TERIMA', el); };
       rec.aksi.tolak = function (el) { Temuan.verifikasi(t, 'TOLAK', el); };
       rec.aksi.ekspor = function (el) { Ekspor.menu(el, function () { return Temuan.dok(d); }, { modul: 'TEMUAN', ref: t.temuan_id }); };
@@ -205,6 +207,47 @@ var Temuan = {
     Laci.konfirmasi({ judul: hasil === 'TERIMA' ? 'Terima bukti & tutup temuan?' : 'Tolak bukti tindak lanjut?', pesan: hasil === 'TERIMA' ? 'Temuan ditutup (Closed) dan tercatat di riwayat kapal.' : 'Temuan kembali ke pelaksana untuk diperbaiki.',
       alasan: true, alasanWajib: hasil === 'TOLAK', labelAlasan: hasil === 'TERIMA' ? 'Catatan verifikasi (opsional)' : 'Alasan penolakan', ya: hasil === 'TERIMA' ? 'Terima & tutup' : 'Tolak bukti', bahaya: hasil === 'TOLAK' })
       .then(function (a) { if (!a) return; Temuan._tulis('temuan.verifikasi', { id: t.temuan_id, hasil: hasil, catatan: a === true ? '' : a }, hasil === 'TERIMA' ? 'Temuan ditutup.' : 'Bukti ditolak, temuan dikembalikan.', btn).catch(Toast.galat.bind(Toast)); });
+  },
+  /** v2.8: ubah batas waktu & status. Proses wajib disertai tindak lanjut; Selesai (hak verifikasi) wajib catatan penutupan. */
+  ubahStatus: function (t, b) {
+    var tunggu = t.status === 'PENDING_VERIFICATION';
+    var opsi = [['OPEN', 'Terbuka'], ['IN_PROGRESS', 'Proses']].concat(b.tutup ? [['CLOSED', 'Selesai (tutup temuan)']] : []);
+    if (!opsi.some(function (o) { return o[0] === t.status; })) opsi.unshift([t.status, LABEL.temuan[t.status] || t.status]);
+    var rec = Laci.buka({ judul: 'Ubah batas waktu & status', lebar: 'lebar', atas: '<span class="redup kecil">' + esc(t.temuan_id) + '</span>',
+      isi: (tunggu ? '<div class="kotak kotak-info mb">' + ikon('clock') + '<div>Temuan sedang <b>menunggu verifikasi</b>. Status berubah lewat <i>Terima & tutup</i> atau <i>Tolak bukti</i>; di sini hanya batas waktu yang bisa diubah.</div></div>' : '') +
+        '<form novalidate>' + Form.html([
+          { k: 'batas_waktu', l: 'Batas waktu', t: 'tanggal', def: t.batas_waktu, atr: ' min="' + esc(String(t.dibuat_pada).slice(0, 10)) + '"', b: t.batas_waktu ? 'Sekarang ' + tgl(t.batas_waktu) + (t.sisa != null ? ' (' + sisaTeks(t.sisa) + ')' : '') : 'Belum ada batas waktu.' },
+          { k: 'status', l: 'Status', t: 'pilih', kosong: false, def: t.status, o: opsi, atr: tunggu ? ' disabled' : '' },
+          { k: 'tindak_lanjut', l: 'Tindak lanjut yang dilakukan', t: 'panjang', penuh: 1, p: 'Contoh: Sudah dipesan suku cadang, teknisi dijadwalkan 20 Des.', b: 'Wajib untuk status Proses. Tercatat di riwayat tindak lanjut.' },
+          { k: 'tanggal', l: 'Tanggal tindak lanjut', t: 'tanggal', def: hariIni(), atr: ' max="' + hariIni() + '"' },
+          { k: 'berkas', l: 'Foto / berkas (opsional)', t: 'berkas', modul: 'TINDAK_LANJUT', kapal: t.kapal_id, banyak: 1 },
+          { k: 'alasan', l: 'Alasan perubahan', t: 'panjang', penuh: 1 }
+        ]) + '</form>',
+      kaki: '<button class="tbl" data-aksi="tutup">Batal</button><button class="tbl tbl-utama" data-aksi="simpan">' + ikon('save') + 'Simpan</button>',
+      aksi: { simpan: function (btn) {
+        var f = $('form', rec.el), x = Form.baca(f);
+        if (tunggu) x.status = t.status;
+        var gStatus = x.status !== t.status, gBatas = (x.batas_waktu || '') !== (t.batas_waktu || ''), g = {};
+        if (!gStatus && !gBatas) return Toast.info('Tidak ada yang diubah.');
+        if (gStatus && x.status === 'IN_PROGRESS' && !String(x.tindak_lanjut || '').trim()) g.tindak_lanjut = 'Status Proses wajib disertai tindak lanjut.';
+        if (gStatus && x.status === 'CLOSED' && !String(x.alasan || '').trim()) g.alasan = 'Catatan penutupan wajib diisi.';
+        if ((gBatas || (gStatus && x.status === 'OPEN')) && !String(x.alasan || '').trim()) g.alasan = 'Alasan perubahan wajib diisi.';
+        if (Object.keys(g).length) return Form.galat(f, { fields: g });
+        x.id = t.temuan_id; x.berkas = x.berkas ? x.berkas.split(',') : [];
+        if (!gBatas) delete x.batas_waktu;
+        var pesan = gStatus ? 'Status temuan: ' + (LABEL.temuan[x.status] || x.status) + (gBatas ? ', batas waktu ' + tgl(x.batas_waktu) : '') + '.' : 'Batas waktu diubah ke ' + tgl(x.batas_waktu) + '.';
+        Temuan._tulis('temuan.ubahStatus', x, pesan, btn).catch(function (er) { if (!Form.galat(f, er)) Toast.galat(er); });
+      } } });
+    Berkas.pasang(rec.el);
+    var f = $('form', rec.el), sel = $('[name=status]', f);
+    var atur = function () {
+      var v = tunggu ? t.status : sel.value, proses = v === 'IN_PROGRESS' && v !== t.status, tutup = v === 'CLOSED';
+      ['tindak_lanjut', 'tanggal', 'berkas'].forEach(function (k) { $('[data-fld=' + k + ']', f).hidden = !proses; });
+      var la = $('[data-fld=alasan] label', f); if (la) la.textContent = tutup ? 'Catatan penutupan' : 'Alasan perubahan';
+      var bt = $('[data-fld=alasan] .bantu', f) || (function () { var e = document.createElement('span'); e.className = 'bantu'; $('[data-fld=alasan]', f).insertBefore(e, $('[data-fld=alasan] .galat', f)); return e; })();
+      bt.textContent = tutup ? 'Wajib. Temuan langsung ditutup tanpa verifikasi bukti dan tercatat di audit.' : proses ? 'Opsional, kecuali batas waktu juga diubah.' : 'Wajib bila batas waktu diubah atau status dikembalikan ke Terbuka.';
+    };
+    sel.addEventListener('change', atur); atur();
   },
   ubahKlas: function (t) {
     var rec = Laci.buka({ judul: 'Ubah klasifikasi', atas: '<span class="redup kecil">' + esc(t.temuan_id) + '</span>',
