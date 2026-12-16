@@ -404,6 +404,6 @@ var Dash = {
       { k: 'tgl', l: 'Tanggal', f: function (r) { return '<span class="nowrap">' + tgl(r.tgl) + '</span>'; } }, { k: 'nama_kapal', l: 'Kapal' },
       { k: 'jenis', l: 'Jenis', f: function (r) { return '<span class="lencana">' + esc(r.jenis) + '</span>'; } }, { k: 'skor', l: 'Skor', kls: 'angka', f: function (r) { return persen(r.skor); } },
       { k: 'status', l: 'Status', f: function (r) { return pil('inspeksi', r.status); } }
-    ], klik: function (r) { location.hash = (r.jenis === 'GI' ? '#/general-inspection/' : '#/inspeksi/') + encodeURIComponent(r.inspeksi_id); } });
+    ], klik: function (r) { location.hash = '#/inspeksi/' + encodeURIComponent(r.inspeksi_id); } });
   }
 };

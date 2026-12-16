@@ -41,7 +41,7 @@ var HalFormulir = {
           return '<section class="kartu fm-kartu' + (j.aktif ? '' : ' nonaktif') + '"><div class="baris-antara"><div class="baris">' + ikon(j.ikon || 'clipboard-check') + '<h3>' + esc(j.nama) + '</h3></div><span class="lencana">' + esc(j.kode) + '</span></div>' +
             '<div class="meta"><span>Judul</span><b>' + esc(j.judul || '–') + '</b><span>No. dokumen</span><b>' + esc(j.nomor_dokumen || '–') + (j.revisi ? ' · Rev. ' + esc(j.revisi) : '') + '</b>' +
             '<span>Tata letak</span><b>' + esc(d.tata_letak[j.tata_letak] || j.tata_letak) + '</b><span>Formulir</span><b>' + (j.versi_aktif ? 'v' + esc(j.versi_aktif) + ' ' + HalFormulir.tagVersi('AKTIF') : '–') + (j.versi_draf ? ' v' + esc(j.versi_draf) + ' ' + HalFormulir.tagVersi('DRAF') : '') + '</b>' +
-            '<span>Checklist</span><b>' + (j.kode === 'GI' && !j.jumlah_item ? 'Bebas (temuan bebas)' : esc(j.jumlah_item) + ' item · versi ' + esc(j.template_versi || '–')) + '</b><span>Dipakai</span><b>' + esc(j.jumlah_inspeksi) + ' inspeksi</b></div>' +
+            '<span>Checklist</span><b>' + (j.tata_letak === 'UMUM' && !j.jumlah_item ? 'Bebas (temuan bebas)' : esc(j.jumlah_item) + ' item · versi ' + esc(j.template_versi || '–')) + '</b><span>Dipakai</span><b>' + esc(j.jumlah_inspeksi) + ' inspeksi</b></div>' +
             '<div class="baris bungkus mt-s"><a class="tbl tbl-utama tbl-kecil" href="#/formulir/' + encodeURIComponent(j.kode) + '">' + ikon('pencil', 'ik-s') + 'Atur template</a>' +
             (d.super_admin ? '<button class="tbl tbl-kecil" data-aksi="ubahJenis" data-k="' + esc(j.kode) + '">' + ikon('settings', 'ik-s') + 'Jenis</button>' : '') + '</div></section>';
         }).join('') + '</div>';

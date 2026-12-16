@@ -170,7 +170,7 @@ Router.daftar('mercusuar', {
             Toast.ok('Rekap Mercusuar ' + d.periode_label + ' diunduh.'); return Promise.resolve();
           } }, { t: 'Slide presentasi MERCUSUAR (.pptx)', ikon: 'presentation', tombol: 'Unduh PowerPoint', ket: 'Sampul, Highlight, lalu formulir 06–18 seperti presentasi bulanan, siap dibuka di PowerPoint atau Google Slides.',
             fn: function () { return MercPptx.unduh(d, { safety: false }); } },
-          { t: 'Slide presentasi + halaman Safety Matter kosong (.pptx)', ikon: 'presentation', tombol: 'Unduh PowerPoint', ket: 'Sama seperti di atas, ditambah formulir 01–05 Safety Matter berisi daftar kapal untuk diisi manual.',
+          { t: 'Slide presentasi lengkap dengan Safety Matter 01–05 (.pptx)', ikon: 'presentation', tombol: 'Unduh PowerPoint', ket: d.safety ? 'Sama seperti di atas, ditambah slide 01–05 (Near Miss, Insiden, Safety Meeting, Master Review, Safety Drill) dari menu Safety Matter. Kapal yang belum melapor tampil dengan sel kosong.' : 'Sama seperti di atas, ditambah formulir 01–05 Safety Matter berisi daftar kapal untuk diisi manual (Anda belum punya akses menu Safety Matter).',
             fn: function () { return MercPptx.unduh(d, { safety: true }); } }] });
       };
     });

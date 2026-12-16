@@ -2,7 +2,7 @@
  * Aturan: halaman tidak pernah memanggil fetch langsung, hanya Q() (baca) dan T() (tulis). */
 'use strict';
 var CFG = window.CONFIG || {};
-var VERSI = '2.11.0';
+var VERSI = '2.13.0';
 var ZONA = 'Asia/Jayapura';
 
 /* ======================= Utilitas ======================= */
@@ -274,7 +274,18 @@ var Data = {
     this.simpanSesi();
   },
   isi: function (a, p, d) { this.c[this.kunci(a, p)] = { d: d, t: Date.now(), h: hashData(d) }; },
-  hapusSemua: function () { this.c = {}; this.inflight = {}; this.dipakai = {}; this.epoch++; try { sessionStorage.removeItem('fiq_swr_' + Sesi.uid); } catch (e) { } },
+  hapusSemua: function () { this.c = {}; this.inflight = {}; this.dipakai = {}; this.epoch++; try { sessionStorage.removeItem('fiq_swr_' + Sesi.uid); } catch (e) { } Simpanan.hapus(Sesi.uid); },
+  /** v2.12: ambil-lebih-dulu bertahap: paket kecil (3 panggilan) berurutan, agar klik menu tidak tertahan oleh paket besar yang belum selesai. */
+  prefetchBertahap: function (daftar, ukuran) {
+    var self = this, sisa = daftar.slice(), n = ukuran || 3;
+    var lanjut = function () {
+      if (!Sesi.boot || !sisa.length || navigator.onLine === false) return;
+      var paket = sisa.splice(0, n).filter(function (x) { var k = self.kunci(x[0], x[1] || {}), e = self.c[k]; return (!e || e.tulis) && !self.inflight[k]; });
+      if (!paket.length) return lanjut();
+      Promise.all(paket.map(function (x) { return self._jaringan(x[0], x[1] || {}, self.kunci(x[0], x[1] || {}), true); })).then(function () { setTimeout(lanjut, 250); });
+    };
+    lanjut();
+  },
   prefetch: function (daftar, segera) {
     var self = this, f = function () { daftar.forEach(function (x) { var k = self.kunci(x[0], x[1] || {}), e = self.c[k]; if ((!e || e.tulis) && !self.inflight[k]) self._jaringan(x[0], x[1] || {}, k, true); }); };
     if (segera) f(); else if (window.requestIdleCallback) requestIdleCallback(f, { timeout: 2500 }); else setTimeout(f, 900);
@@ -285,9 +296,40 @@ var Data = {
       var o = {}; Object.keys(Data.c).filter(function (k) { return !Data.c[k].tulis && k.indexOf('template.item') !== 0; })
         .sort(function (a, b) { return Data.c[b].t - Data.c[a].t; }).slice(0, 24).forEach(function (k) { o[k] = Data.c[k]; });
       sessionStorage.setItem('fiq_swr_' + Sesi.uid, JSON.stringify(o));
+      // simpanan perangkat juga menyimpan data yang ditandai basi oleh penulisan: saat dibuka lagi tetap tampil, lalu disegarkan
+      var o2 = {}; Object.keys(Data.c).filter(function (k) { return k.indexOf('template.item') !== 0 && k.indexOf('auth.boot') !== 0; })
+        .sort(function (a, b) { return Data.c[b].t - Data.c[a].t; }).slice(0, 24).forEach(function (k) { var e = Data.c[k]; o2[k] = { d: e.d, t: e.t, h: e.h }; });
+      Simpanan.tulis({ swr: o2 });
     } catch (e) { }
   }, 1200),
-  pulihkanSesi: function () { try { var o = JSON.parse(sessionStorage.getItem('fiq_swr_' + Sesi.uid) || '{}'); Object.keys(o).forEach(function (k) { o[k].basi = true; Data.c[k] = o[k]; }); } catch (e) { } }
+  pulihkanSesi: function (o) { try { o = o || JSON.parse(sessionStorage.getItem('fiq_swr_' + Sesi.uid) || '{}'); Object.keys(o).forEach(function (k) { o[k].basi = true; Data.c[k] = o[k]; }); } catch (e) { } }
+};
+
+/** v2.12: simpanan data di perangkat (IndexedDB) untuk sesi "Ingat saya". Aplikasi yang dibuka lagi langsung tampil dari data terakhir
+ *  (data boot + 24 halaman terakhir), lalu diperbarui diam-diam dari server. Dihapus saat keluar atau sesi berakhir. Umur maksimal 7 hari. */
+var Simpanan = {
+  UMUR: 7 * 864e5, _isi: {},
+  aktif: function () { return !!(Sesi.ingat && Sesi.uid && Sesi.token); },
+  tulis: function (bagian) {
+    if (!this.aktif()) return;
+    Object.assign(this._isi, bagian); this._kirim();
+  },
+  _kirim: debounce(function () {
+    if (!Simpanan.aktif()) return;
+    var o = Object.assign({ v: VERSI, t: Date.now(), uid: Sesi.uid }, Simpanan._isi);
+    if (!o.boot && Sesi.boot) o.boot = Sesi.boot;
+    if (!o.boot) return;
+    Lokal.simpan('cache', Sesi.uid, o);
+  }, 1500),
+  baca: function (uid) {
+    if (!uid) return Promise.resolve(null);
+    var batas = new Promise(function (ok) { setTimeout(function () { ok(null); }, 700); });   // IndexedDB lambat/rusak: jangan menahan pembukaan
+    return Promise.race([Lokal.ambil('cache', uid), batas]).then(function (o) {
+      if (!o || o.v !== VERSI || o.uid !== uid || !o.boot || Date.now() - (o.t || 0) > Simpanan.UMUR) return null;
+      Simpanan._isi = { swr: o.swr || {} }; return o;
+    }).catch(function () { return null; });
+  },
+  hapus: function (uid) { this._isi = {}; if (uid) Lokal.hapus('cache', uid); }
 };
 function Q(a, p, o) { return Data.ambil(a, p || {}, o); }
 /** Tulis. Secara bawaan menyertakan data halaman aktif sebagai _sesudah agar layar terbarui dalam 1 panggilan. */
@@ -317,6 +359,7 @@ var Sesi = {
   terapkanBoot: function (b) {
     this.boot = b; this.me = Object.assign({}, this.me || {}, b.me); this.uid = b.me.user_id;
     try { sessionStorage.setItem('fiq_boot_' + this.uid, JSON.stringify(b)); this.gudang().setItem('fiq_me', JSON.stringify(this.me)); } catch (e) { }
+    Simpanan.tulis({ boot: b });
     var p = this.peta = { kapal: {}, jabatan: {}, katKapal: {}, katKru: {}, cabang: {}, regional: {} };
     b.kapal.forEach(function (k) { p.kapal[k.kapal_id] = k; });
     b.jabatan.forEach(function (j) { p.jabatan[j.kode] = j; });
@@ -331,6 +374,7 @@ var Sesi = {
   bootTersimpan: function () { try { return JSON.parse(sessionStorage.getItem('fiq_boot_' + this.uid) || 'null'); } catch (e) { return null; } },
   hapus: function () {
     try { ['fiq_tok', 'fiq_me'].forEach(function (k) { localStorage.removeItem(k); sessionStorage.removeItem(k); }); sessionStorage.removeItem('fiq_boot_' + this.uid); } catch (e) { }
+    Simpanan.hapus(this.uid);
     Data.hapusSemua(); HST = {}; this.token = ''; this.me = null; this.boot = null; this.uid = ''; Tema.terapkan('');
   },
   berakhir: function (pesan) {
@@ -749,8 +793,8 @@ var Lokal = {
     var self = this; if (this._db) return this._db;
     this._db = new Promise(function (ok, gagal) {
       if (!window.indexedDB) return gagal(new Error('IndexedDB tidak tersedia'));
-      var r = indexedDB.open('fleetiq', 1);
-      r.onupgradeneeded = function () { var d = r.result; ['templat', 'draf'].forEach(function (s) { if (!d.objectStoreNames.contains(s)) d.createObjectStore(s); }); };
+      var r = indexedDB.open('fleetiq', 2);
+      r.onupgradeneeded = function () { var d = r.result; ['templat', 'draf', 'cache'].forEach(function (s) { if (!d.objectStoreNames.contains(s)) d.createObjectStore(s); }); };
       r.onsuccess = function () { ok(r.result); }; r.onerror = function () { gagal(r.error); };
     });
     return this._db;
@@ -779,6 +823,12 @@ function opsiKapal() { return (Sesi.boot ? Sesi.boot.kapal : []).map(function (k
 function opsiJabatan() { return (Sesi.boot ? Sesi.boot.jabatan : []).slice().sort(function (a, b) { return a.urut - b.urut; }).map(function (j) { return [j.kode, j.nama]; }); }
 function opsiLabel(jenis) { var o = LABEL[jenis] || {}; return Object.keys(o).map(function (k) { return [k, o[k]]; }); }
 /** Kotak pilih kecil untuk bar filter. */
+/** v2.12: pilihan "Sumber" temuan = seluruh jenis inspeksi (termasuk kategori tambahan) + sumber non-inspeksi. */
+function opsiSumberTemuan() {
+  var j = ((Sesi.boot && Sesi.boot.jenis_inspeksi) || []).map(function (x) { return [x.kode, x.nama]; });
+  if (!j.length) j = Object.keys(LABEL.jenis_inspeksi || {}).map(function (k) { return [k, LABEL.jenis_inspeksi[k]]; });
+  return j.concat([['LAPORAN_KERUSAKAN', 'Laporan kerusakan'], ['SEA_TRIAL', 'Sea trial (menu Docking)'], ['DOCKING', 'Docking (menu Docking)'], ['AUDIT', 'Audit (impor rekap)']]);
+}
 function pilihFilter(nama, label, opsi, v, aksi) {
   return '<div class="fld"><label>' + esc(label) + '</label><select class="in" name="' + nama + '" data-ubah="' + (aksi || 'saring') + '"><option value="">Semua</option>' +
     opsi.map(function (x) { return '<option value="' + esc(x[0]) + '"' + (String(x[0]) === String(v || '') ? ' selected' : '') + '>' + esc(x[1]) + '</option>'; }).join('') + '</select></div>';

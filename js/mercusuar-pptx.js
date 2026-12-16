@@ -4,12 +4,12 @@
  *   slide1 = sampul, slide2 = kerangka isi (latar, logo, lencana nomor {{NO}}, judul {{JUDUL}}), slide3 = penutup.
  * Setiap formulir (06 Audit Internal VOTE … 18 Air Tawar) menjadi satu slide atau lebih: tabel berkepala biru
  * (4472C4) dan isi kuning muda (FFF2CC) seperti contoh, dipecah ke slide lanjutan bila tidak muat.
- * Slide Safety Matter (01–05) tidak diisi FLEETIQ; bisa ikut sebagai tabel kosong berisi nama kapal untuk diisi manual.
+ * Slide Safety Matter (01–05) diisi dari menu Safety Matter (v2.13); kapal yang belum melapor tampil dengan sel kosong.
  * Tanpa pustaka luar: unzip/zip memakai SpmDocx.unzip / SpmDocx.zip. */
 'use strict';
 
 var MercPptx = {
-  TEMPLAT: './templat/mercusuar.pptx?v=' + (typeof VERSI !== 'undefined' ? VERSI : '2.11.0'),
+  TEMPLAT: './templat/mercusuar.pptx?v=' + (typeof VERSI !== 'undefined' ? VERSI : '2.13.0'),
   W: 18288000, H: 10287000,
   X0: 213051, LEBAR: 17856750, BAWAH: 9330000,
   MIME: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
@@ -40,9 +40,20 @@ var MercPptx = {
   formulir: function () {
     var M = this, G = M.gabung;
     var kapalSaja = function (d) { return d.rows.map(function (r) { return [r.nama_kapal, r.cabang]; }); };
-    var safety = function (no, judul, kol) {
+    // v2.13: baris diambil dari menu Safety Matter (d.safety); kapal tanpa data tetap tampil dengan sel kosong untuk diisi manual
+    var safety = function (no, judul, kol, jenis) {
       return { no: no, judul: judul, safety: true, kolom: [['No', 3.5, 'c'], ['Nama Kapal', 10], ['Cabang', 6, 'c']].concat(kol.map(function (k) { return [k, 10]; })),
-        baris: function (d) { return kapalSaja(d).map(function (x) { return x.concat(kol.map(function () { return ''; })); }); } };
+        baris: function (d) {
+          var sm = d.safety && d.safety[jenis];
+          if (!sm) return kapalSaja(d).map(function (x) { return x.concat(kol.map(function () { return ''; })); });
+          var out = [];
+          d.rows.forEach(function (r) {
+            var b = sm.filter(function (x) { return x.kapal_id === r.kapal_id; });
+            if (!b.length) out.push([r.nama_kapal, r.cabang].concat(kol.map(function () { return ''; })));
+            b.forEach(function (x) { out.push([r.nama_kapal, r.cabang].concat(kol.map(function (k, i) { var v = x.kolom[i]; return v == null || v === '' ? '-' : String(v); }))); });
+          });
+          return out;
+        } };
     };
     var perKapal = function (kode, fn) {
       return function (d) { var out = []; d.rows.forEach(function (r) { M.butir(r, kode).forEach(function (b) { var x = fn(b, r, d); if (x) out.push([r.nama_kapal, r.cabang].concat(x)); }); }); return out; };
@@ -52,11 +63,11 @@ var MercPptx = {
       return (k4l ? [b.g('kategori') || '-'] : []).concat([b.g('nama auditor'), b.g('lokasi audit'), '', b.g('tanggal audit'), b.g('total temuan'), b.g('tenggat waktu'), b.ket, G(b.g('catatan'), b.lain)]);
     };
     return [
-      safety('01', 'Safety Matter - Near Miss', ['Tanggal Pelaksanaan', 'Kategori', 'Uraian', 'Tindakan', 'PIC', 'Tanggal Penutupan', 'Umpan Balik K4L/MS']),
-      safety('02', 'Safety Matter – Incident/Accident Report', ['Status', 'Tanggal Laporan Insiden', 'Jenis Insiden', 'Lokasi', 'Uraian Insiden', 'Tindakan Segera', 'Rekomendasi', 'Tanggal Penutupan']),
-      safety('03', 'Safety Matter - Safety Meeting', ['Tanggal', 'Lokasi', 'Rapat Keselamatan', 'Rekomendasi', 'Tenggat Waktu', 'Status', 'Tanggal Tinjauan']),
-      safety('04', 'Safety Matter - Master Management Review', ['Tanggal', 'Kategori', 'Topik / Permasalahan', 'Uraian', 'Tindakan / Tindak Lanjut', 'Tenggat Waktu', 'Status', 'Tanggal Penutupan', 'Keterangan']),
-      safety('05', 'Safety Matter - Safety Drill', ['Jenis Latihan', 'Skenario Latihan', 'Tanggal Latihan Terakhir', 'Tanggal Pelaksanaan', 'Hasil Latihan', 'Tanggapan Kantor', 'Status', 'Keterangan']),
+      safety('01', 'Safety Matter - Near Miss', ['Tanggal Pelaksanaan', 'Kategori', 'Uraian', 'Tindakan', 'PIC', 'Tanggal Penutupan', 'Umpan Balik K4L/MS'], 'NEAR_MISS'),
+      safety('02', 'Safety Matter – Incident/Accident Report', ['Status', 'Tanggal Laporan Insiden', 'Jenis Insiden', 'Lokasi', 'Uraian Insiden', 'Tindakan Segera', 'Rekomendasi', 'Tanggal Penutupan'], 'INSIDEN'),
+      safety('03', 'Safety Matter - Safety Meeting', ['Tanggal', 'Lokasi', 'Rapat Keselamatan', 'Rekomendasi', 'Tenggat Waktu', 'Status', 'Tanggal Tinjauan'], 'SAFETY_MEETING'),
+      safety('04', 'Safety Matter - Master Management Review', ['Tanggal', 'Kategori', 'Topik / Permasalahan', 'Uraian', 'Tindakan / Tindak Lanjut', 'Tenggat Waktu', 'Status', 'Tanggal Penutupan', 'Keterangan'], 'MASTER_REVIEW'),
+      safety('05', 'Safety Matter - Safety Drill', ['Jenis Latihan', 'Skenario Latihan', 'Tanggal Latihan Terakhir', 'Tanggal Pelaksanaan', 'Hasil Latihan', 'Tanggapan Kantor', 'Status', 'Keterangan'], 'SAFETY_DRILL'),
       { no: '06', judul: 'AUDIT INTERNAL - VOTE',
         kolom: [['No', 3.5, 'c'], ['Nama Kapal', 10], ['Cabang', 6, 'c'], ['Nama Auditor', 10], ['Lokasi Audit', 10], ['Rencana Audit', 7, 'c'], ['Tanggal Audit', 9, 'c'], ['Total Temuan', 10, 'c'], ['Tenggat Waktu', 9, 'c'], ['Status Temuan', 8, 'c'], ['Catatan', 18]],
         baris: perKapal('AUDIT_VOTE', function (b) { return audit(b, false); }) },
@@ -221,7 +232,7 @@ var MercPptx = {
   },
 
   /* ---------------- rakit ---------------- */
-  /** d = hasil mercusuar.data; opsi.safety = sertakan slide Safety Matter kosong; templat = ArrayBuffer */
+  /** d = hasil mercusuar.data; opsi.safety = sertakan slide Safety Matter 01–05; templat = ArrayBuffer */
   buat: function (d, templat, opsi) {
     opsi = opsi || {};
     var self = this, dec = new TextDecoder();

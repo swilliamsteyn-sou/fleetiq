@@ -327,7 +327,7 @@ Router.daftar('temuan', {
         '<div class="kartu filter-bar mb">' + (Sesi.boot.kapal.length > 1 ? pilihFilter('kapal_id', 'Kapal', opsiKapal(), q.kapal_id) : '') +
           pilihFilter('status', 'Status', [['TERBUKA', 'Semua yang terbuka'], ['OPEN', 'Terbuka (baru)'], ['IN_PROGRESS', 'Proses'], ['PENDING_VERIFICATION', 'Menunggu verifikasi'], ['REJECTED', 'Bukti ditolak'], ['CLOSED', 'Selesai'], ['SEMUA', 'Semua status']], q.status).replace('<option value="">Semua</option>', '') +
           pilihFilter('klasifikasi', 'Klasifikasi', opsiLabel('klasifikasi'), q.klasifikasi) +
-          pilihFilter('sumber', 'Sumber', [['KDK', 'Inspeksi Kondisi Kapal'], ['SPM', 'Pemeriksaan SPM'], ['VOTE', 'VOTE'], ['GI', 'General Inspection'], ['LAPORAN_KERUSAKAN', 'Laporan kerusakan'], ['SEA_TRIAL', 'Sea trial'], ['DOCKING', 'Docking'], ['AUDIT', 'Audit']], q.sumber) +
+          pilihFilter('sumber', 'Sumber', opsiSumberTemuan(), q.sumber) +
           '<label class="cek" style="align-self:end;padding-bottom:9px"><input type="checkbox" data-ubah="lewat"' + (q.lewat ? ' checked' : '') + '> Lewat batas</label>' +
           '<label class="cek" style="align-self:end;padding-bottom:9px"><input type="checkbox" data-ubah="usulDock"' + (q.dock ? ' checked' : '') + '> Usulan docking (' + hitung(d.rows, function (r) { return r.usulan_docking === 'YA' && r.terbuka; }) + ')</label>' +
           cariFilter(q.q, 'Cari uraian / komponen / ID') + '<button class="tbl tbl-kecil" data-aksi="segarkan">' + ikon('refresh-cw', 'ik-s') + 'Segarkan</button></div>' +

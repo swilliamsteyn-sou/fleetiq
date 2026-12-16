@@ -185,7 +185,7 @@ var HalKapal = {
       }
       if (kr.jabatan_kosong && kr.jabatan_kosong.length) el.insertAdjacentHTML('afterbegin', '<div class="kotak kotak-peringatan mb">' + ikon('triangle-alert') + '<span>Jabatan sijil belum terisi: ' + esc(kr.jabatan_kosong.join(', ')) + '</span></div>');
     }
-    if (tab === 'inspeksi') Tabel.pasang(el, { id: 'kapalIns', rows: p.inspeksi, klik: function (x) { location.hash = (x.jenis_inspeksi === 'GI' ? '#/general-inspection/' : '#/inspeksi/') + encodeURIComponent(x.inspeksi_id); }, kosong: Kosong.html('clipboard-check', 'Belum ada inspeksi', 'Mulai inspeksi untuk kapal ini.'), kolom: [
+    if (tab === 'inspeksi') Tabel.pasang(el, { id: 'kapalIns', rows: p.inspeksi, klik: function (x) { location.hash = '#/inspeksi/' + encodeURIComponent(x.inspeksi_id); }, kosong: Kosong.html('clipboard-check', 'Belum ada inspeksi', 'Mulai inspeksi untuk kapal ini.'), kolom: [
       { k: 'tgl_mulai', l: 'Tanggal', f: function (x) { return '<span class="nowrap">' + tgl(x.tgl_selesai || x.tgl_mulai) + '</span>'; } },
       { k: 'jenis_inspeksi', l: 'Jenis', f: function (x) { return '<span class="lencana">' + esc(x.jenis_inspeksi) + '</span>'; } }, { k: 'inspeksi_id', l: 'Nomor' },
       { k: 'skor_kepatuhan', l: 'Skor', kls: 'angka', f: function (x) { return persen(x.skor_kepatuhan); } }, { k: 'jumlah_nok', l: 'NOK', kls: 'angka' }, { k: 'status', l: 'Status', f: function (x) { return pil('inspeksi', x.status); } }

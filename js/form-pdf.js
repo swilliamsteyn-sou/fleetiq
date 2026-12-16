@@ -20,7 +20,7 @@ var FormPdf = {
   },
   /** ganti karakter di luar WinAnsi dengan padanan terdekat */
   _bersih: function (s) {
-    return String(s == null ? '' : s).replace(/≥/g, '>=').replace(/≤/g, '<=').replace(/[✓✔]/g, 'v').replace(/→/g, '->').replace(/ /g, ' ')
+    return String(s == null ? '' : s).replace(/≥/g, '>=').replace(/≤/g, '<=').replace(/[✓✔]/g, 'v').replace(/[✗✘]/g, 'x').replace(/→/g, '->').replace(/ /g, ' ')
       .replace(/[​-‍﻿]/g, '').replace(/\t/g, ' ');
   },
   lebar: function (s, uk, tebal) {
@@ -151,7 +151,7 @@ var FormPdf = {
   _cache: {},
   ambil: function (nama) {
     if (this._cache[nama]) return Promise.resolve(this._cache[nama]);
-    var self = this, v = typeof VERSI !== 'undefined' ? VERSI : '2.11.0';
+    var self = this, v = typeof VERSI !== 'undefined' ? VERSI : '2.13.0';
     return Promise.all([fetch('./templat/' + nama + '.pdf?v=' + v, { cache: 'no-cache' }), fetch('./templat/' + nama + '.json?v=' + v, { cache: 'no-cache' })]).then(function (r) {
       if (!r[0].ok || !r[1].ok) throw new Error('Berkas PDF dasar formulir tidak ditemukan (' + nama + ').');
       return Promise.all([r[0].arrayBuffer(), r[1].json()]);

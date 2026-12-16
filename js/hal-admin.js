@@ -3,7 +3,7 @@
  * Pola sama dengan halaman lain: satu baca per halaman, filter di klien, tulis = 1 panggilan (data layar ikut di _sesudah). */
 'use strict';
 var MODUL_LABEL = { DASHBOARD: 'Dashboard', MASTER: 'Master Data', KAPAL: 'Kapal', SERTIFIKAT: 'Sertifikat Kapal', KRU: 'Kru', BUKU_PELAUT: 'Buku Pelaut', INSPEKSI: 'Inspeksi & GI', TEMUAN: 'Temuan',
-  INVENTARIS: 'Inventaris (F2)', PERAWATAN: 'Perawatan (F2)', DOCKING: 'Docking (F2)', OPERASIONAL: 'Operasional (F2)', LAPORAN: 'Laporan', NOTIFIKASI: 'Notifikasi', PENGGUNA: 'Pengguna', AUDIT: 'Audit Log', PENGATURAN: 'Pengaturan', AUTH: 'Login' };
+  INVENTARIS: 'Inventaris (F2)', PERAWATAN: 'Perawatan (F2)', DOCKING: 'Docking (F2)', OPERASIONAL: 'Operasional (F2)', LAPORAN: 'Laporan', NOTIFIKASI: 'Notifikasi', PENGGUNA: 'Pengguna', AUDIT: 'Audit Log', PENGATURAN: 'Pengaturan', SAFETY: 'Safety Matter', AUTH: 'Login' };
 var IZIN_LABEL = { lihat: 'Lihat', tambah: 'Tambah', ubah: 'Ubah', hapus: 'Hapus', setujui: 'Setujui', ekspor: 'Ekspor' };
 
 var Admin = {

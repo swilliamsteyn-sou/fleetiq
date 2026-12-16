@@ -88,7 +88,7 @@ var Laporan = {
       ikon: 'triangle-alert', desc: 'Defect list dan non-conformity terpadu dari inspeksi, GI, laporan kerusakan, sea trial, docking, dan audit.', periode: 1,
       filter: function (q) { return [pilihFilter('status', 'Status', [['TERBUKA', 'Terbuka'], ['PENDING_VERIFICATION', 'Menunggu verifikasi'], ['CLOSED', 'Selesai'], ['LEWAT', 'Lewat batas waktu']], q.status),
         pilihFilter('klasifikasi', 'Klasifikasi', opsiLabel('klasifikasi'), q.klasifikasi),
-        pilihFilter('sumber', 'Sumber', [['KDK', 'Inspeksi Kondisi Kapal'], ['SPM', 'Pemeriksaan SPM'], ['VOTE', 'VOTE'], ['GI', 'General Inspection'], ['LAPORAN_KERUSAKAN', 'Laporan kerusakan'], ['SEA_TRIAL', 'Sea trial'], ['DOCKING', 'Docking'], ['AUDIT', 'Audit']], q.sumber)]; },
+        pilihFilter('sumber', 'Sumber', opsiSumberTemuan(), q.sumber)]; },
       baris: function (d, q) {
         return d.rows.filter(function (r) {
           if (!Laporan.lolosKapal(r.kapal_id, q) || !Laporan.periode(r.dibuat_pada, q)) return false;

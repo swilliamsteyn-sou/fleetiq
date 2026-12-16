@@ -37,6 +37,28 @@ var VoteXlsx = {
     return m[no] || '';
   },
 
+  /* v2.13: kolom tambahan butir VOTE (i.x) → sel Excel sesuai formulir asli.
+   * B.1 sertifikat: Y tanggal terbit, AB tanggal expired, AE diterbitkan oleh (komentar tetap di AI).
+   * B.3.b dokumen kelas: Y last update, AB due to, AE diterbitkan oleh.
+   * B.2 kru: Q..AL kolom jabatan (22), AM dikeluarkan oleh, AO tanggal; jawaban teks pindah ke AQ (Komentar). */
+  JABATAN: ['Master', 'Chief Officer', '2nd Officer', '3rd Officer', '4th Officer', 'Deck Cadet', 'Chief Engineer', '2nd Engineer', '3rd Engineer', '4th Engineer', 'Engine Cadet', 'Bosun', 'Koki', 'AB 1', 'AB 2', 'AB 3', 'Mandor Mesin', 'Oli Man 1', 'Oli Man 2', 'Oli Man 3', 'Pelayan', 'Kelasi'],
+  KOLOM_KRU: ['Q', 'R', 'S', 'T', 'U', 'V', 'W', 'X', 'Y', 'Z', 'AA', 'AB', 'AC', 'AD', 'AE', 'AF', 'AG', 'AH', 'AI', 'AJ', 'AK', 'AL'],
+  _tglP: function (v) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(v || '')); return m ? m[3] + '/' + m[2] + '/' + m[1] : String(v || ''); },
+  _x: function (i) {
+    var x = i && i.x; if (!x || typeof x !== 'object') return null;
+    var self = this, no = String(i.no || ''), sel = [], ring = [];
+    if (/^B\.2\./.test(no)) {
+      this.KOLOM_KRU.forEach(function (c, n) { var v = x['r' + n]; if (v) sel.push([c, String(v)]); });
+      if (x.po) sel.push(['AM', String(x.po)]); if (x.tg) sel.push(['AO', this._tglP(x.tg)]);
+      if (sel.length) ring.push('Kru: ' + sel.filter(function (z) { return self.KOLOM_KRU.indexOf(z[0]) >= 0; }).length + ' jabatan terisi' + (x.po ? ', dikeluarkan oleh ' + x.po : '') + (x.tg ? ', ' + this._tglP(x.tg) : ''));
+      return sel.length ? { sel: sel, kru: true, ring: ring.join('; ') } : null;
+    }
+    var a = x.tt || x.lu, b = x.te || x.du;
+    if (a) sel.push(['Y', this._tglP(a)]); if (b) sel.push(['AB', this._tglP(b)]); if (x.po) sel.push(['AE', String(x.po)]);
+    if (a) ring.push((x.lu ? 'Last update ' : 'Terbit ') + this._tglP(a)); if (b) ring.push((x.du ? 'Due ' : 'Exp ') + this._tglP(b)); if (x.po) ring.push('oleh ' + x.po);
+    return sel.length ? { sel: sel, kru: false, ring: ring.join(', ') } : null;
+  },
+
   model: function (d, peta) {
     var S = SpmDocx, self = this, per = {}, temuanItem = {}, lampiran = [];
     (d.items || []).forEach(function (i) { per[i.k] = i; });
@@ -67,6 +89,7 @@ var VoteXlsx = {
       h.catatan = bag.join('; ');
       if (h.catatan && !e.catatan) { h.nilai = h.nilai ? h.nilai + ' — ' + h.catatan : h.catatan; h.catatan = ''; }
       h.i = i;
+      h.x = self._x(i);
       hasil[kode] = h;
     });
     // ringkasan & pengesahan
@@ -119,7 +142,8 @@ var VoteXlsx = {
     Object.keys(M.item).forEach(function (kode) {
       var h = M.item[kode], e = h.e, r = e.r, s = row(r); if (s == null) return;
       if (h.pilih >= 0) s = self._selCentang(s, e.kotak[h.pilih][0] + r);
-      if (h.nilai && e.nilai) s = self._selTeks(s, e.nilai[0] + r, (e.nilai[1] ? e.nilai[1].trim() + ' ' : '') + h.nilai);
+      if (h.x) h.x.sel.forEach(function (z) { s = self._selTeks(s, z[0] + r, z[1]); });                     // v2.13
+      if (h.nilai && e.nilai) s = self._selTeks(s, (h.x && h.x.kru ? 'AQ' : e.nilai[0]) + r, (e.nilai[1] ? e.nilai[1].trim() + ' ' : '') + h.nilai);
       if (h.catatan && e.catatan) s = self._selTeks(s, e.catatan[0] + r, (e.catatan[1] ? e.catatan[1].trim() + ' ' : '') + h.catatan);
       ubah[r] = s;
     });
@@ -149,6 +173,8 @@ var VoteXlsx = {
     var lamp = [];
     Object.keys(M.item).forEach(function (kode) {
       var h = M.item[kode], e = h.e, i = h.i || {};
+      if (h.x && h.x.ring) { if (e.catatan) h.catatan = [h.x.ring, h.catatan].filter(Boolean).join('; '); else h.nilai = [h.nilai, h.x.ring].filter(Boolean).join(' — '); }   // v2.13
+      if (h.x && h.x.kru) lamp.push((i.no ? i.no + ' ' : '') + (i.u || kode) + ' — ' + h.x.sel.map(function (z) { var n = self.KOLOM_KRU.indexOf(z[0]); return (n >= 0 ? (VoteXlsx.JABATAN[n] || z[0]) : z[0] === 'AM' ? 'Dikeluarkan oleh' : 'Tanggal') + ': ' + z[1]; }).join(' · '));
       if (h.pilih >= 0) { var rc = P.kotak[e.kotak[h.pilih][0] + e.r]; if (rc) K[rc[0]].centang(rc.slice(1), 0.8); }
       [['nilai', h.nilai], ['catatan', h.catatan]].forEach(function (p) {
         if (!p[1] || !e[p[0]]) return;
@@ -194,7 +220,7 @@ var VoteXlsx = {
   },
 
   ambilTemplat: function () {
-    var v = typeof VERSI !== 'undefined' ? VERSI : '2.11.0';
+    var v = typeof VERSI !== 'undefined' ? VERSI : '2.13.0';
     return Promise.all([fetch('./templat/' + this.NAMA + '.xlsx?v=' + v, { cache: 'no-cache' }), fetch('./templat/' + this.NAMA + '.json?v=' + v, { cache: 'no-cache' })]).then(function (r) {
       if (!r[0].ok || !r[1].ok) throw new Error('Template formulir VOTE tidak ditemukan.');
       return Promise.all([r[0].arrayBuffer(), r[1].json()]);

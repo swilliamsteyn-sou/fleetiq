@@ -3,7 +3,7 @@
 var MENU_DEF = [
   { id: 'dashboard', l: 'Dashboard', i: 'layout-dashboard', g: 1, img: 'dashboard' }, { id: 'kapal', l: 'Kapal', i: 'ship', g: 1, img: 'kapal' }, { id: 'sertifikat', l: 'Sertifikat Kapal', i: 'badge-check', g: 1, img: 'sertifikat' },
   { id: 'kru', l: 'Kru', i: 'users', g: 1, img: 'kru' }, { id: 'buku-pelaut', l: 'Buku Pelaut', i: 'book-user', g: 1 }, { id: 'inspeksi', l: 'Inspeksi', i: 'clipboard-check', g: 1, img: 'inspeksi' },
-  { id: 'general-inspection', l: 'General Inspection', i: 'clipboard-list', g: 1, img: 'inspeksi' }, { id: 'temuan', l: 'Temuan & Tindak Lanjut', i: 'triangle-alert', g: 1 },
+{ id: 'temuan', l: 'Temuan & Tindak Lanjut', i: 'triangle-alert', g: 1 }, { id: 'safety', l: 'Safety Matter', i: 'life-buoy', g: 1 },
   { id: 'inventaris', l: 'Inventaris', i: 'package', g: 2, img: 'inventaris' }, { id: 'perawatan', l: 'Perawatan & Perbaikan', i: 'wrench', g: 2 }, { id: 'docking', l: 'Docking', i: 'anchor', g: 2 },
   { id: 'operasional', l: 'Operasional & BBM', i: 'fuel', g: 2, img: 'bbm' }, { id: 'hso', l: 'Hari Siap Operasi (HSO)', i: 'calendar-check', g: 2, img: 'kinerja' },
   { id: 'laporan', l: 'Laporan', i: 'chart-column', g: 3, img: 'p2p' }, { id: 'mercusuar', l: 'Rekap Mercusuar', i: 'lighthouse', g: 3 }, { id: 'notifikasi', l: 'Notifikasi', i: 'bell', g: 3, img: 'notifikasi' }, { id: 'master', l: 'Master Data', i: 'database', g: 3, img: 'master' }, { id: 'regulasi', l: 'Regulasi', i: 'book-open', g: 3 },
@@ -171,7 +171,7 @@ var Cari = {
   tutup: function () { var h = $('#cariHasil'); if (h) h.classList.add('sembunyi'); var c = $('#cari'); if (c) c.classList.remove('buka'); },
   href: function (j, it) {
     return { kapal: '#/kapal/' + encodeURIComponent(it.id), kru: '#/kru?buka=' + encodeURIComponent(it.id), sertifikat: '#/sertifikat?buka=' + encodeURIComponent(it.id), buku: '#/buku-pelaut?q=' + encodeURIComponent(it.t),
-      inspeksi: (it.jenis === 'GI' ? '#/general-inspection/' : '#/inspeksi/') + encodeURIComponent(it.id), temuan: '#/temuan?buka=' + encodeURIComponent(it.id) }[j] || '#/';
+      inspeksi: '#/inspeksi/' + encodeURIComponent(it.id), temuan: '#/temuan?buka=' + encodeURIComponent(it.id) }[j] || '#/';
   },
   gambar: function (d, q) {
     var h = $('#cariHasil'), self = this;
@@ -347,6 +347,12 @@ function mulaiAplikasi() {
   var daftar = [];
   Sesi.boot.menu.slice(0, 5).forEach(function (id) { var d = Hal[id]; if (d && d.muat && d.prefetch !== false) try { daftar = daftar.concat(d.muat({}, [])); } catch (e) { } });
   setTimeout(function () { Data.prefetch(daftar.slice(0, 8)); }, 1500);
+  // v2.12: setelah itu seluruh menu lain diambil bertahap (paket kecil) agar perpindahan menu pertama kali tidak menunggu server
+  setTimeout(function () {
+    var sisa = [];
+    Sesi.boot.menu.slice(5).forEach(function (id) { var d = Hal[id]; if (d && d.muat && d.prefetch !== false) try { sisa = sisa.concat(d.muat({}, []).slice(0, 2)); } catch (e) { } });
+    Data.prefetchBertahap(sisa, 3);
+  }, 4500);
   Notif.mulai(); Profil.mulai();
   if (window.Inspeksi_sinkron) setTimeout(window.Inspeksi_sinkron, 3000);
 }
@@ -387,6 +393,22 @@ function boot() {
     }).catch(function (er) { if (er.code === 'AUTH_REQUIRED') Sesi.berakhir(er.message); });
     return;
   }
+  // v2.12: aplikasi dibuka lagi (sesi "Ingat saya"): tampil langsung dari simpanan perangkat, lalu diperbarui dari server
+  if (Sesi.ingat) {
+    Layar.awal();
+    Simpanan.baca(Sesi.uid).then(function (o) {
+      if (!o) return bootJaringan();
+      Sesi.terapkanBoot(o.boot); Data.pulihkanSesi(o.swr || {}); mulaiAplikasi();
+      API.panggil('auth.boot', {}, { diam: true }).then(function (b) {
+        Data.isi('auth.boot', {}, b);
+        if (hashData(b) !== hashData(o.boot)) { Sesi.terapkanBoot(b); Shell.gambarMenu(); Shell.perbaruiLonceng(b.notif_belum || 0); Profil.terapkanHeader(); if (Router.ctx) Router.segarkanDiam(); }
+      }).catch(function (er) { if (er.code === 'AUTH_REQUIRED') Sesi.berakhir(er.message); else if (er.code === 'GANTI_SANDI') Layar.gantiSandi(true); });
+    });
+    return;
+  }
+  bootJaringan();
+}
+function bootJaringan() {
   Layar.awal(); API.hangatkan('boot');
   var r = Router.parse(), d = Hal[r.id], muat = []; try { muat = d && d.muat ? d.muat(r.q, r.param) : []; } catch (e) { }
   muat.forEach(function (x) { Q(x[0], x[1]).catch(function () { }); });       // tik yang sama → 1 batch bersama boot
