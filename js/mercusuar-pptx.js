@@ -9,7 +9,7 @@
 'use strict';
 
 var MercPptx = {
-  TEMPLAT: './templat/mercusuar.pptx?v=' + (typeof VERSI !== 'undefined' ? VERSI : '2.13.1'),
+  TEMPLAT: './templat/mercusuar.pptx?v=' + (typeof VERSI !== 'undefined' ? VERSI : '2.15.0'),
   W: 18288000, H: 10287000,
   X0: 213051, LEBAR: 17856750, BAWAH: 9330000,
   MIME: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',

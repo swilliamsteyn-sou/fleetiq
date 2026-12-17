@@ -6,7 +6,7 @@ var Temuan = {
   /** Kolom tabel temuan (dipakai juga di profil kapal & dashboard). */
   kolom: function () {
     return [
-      { k: 'uraian', l: 'Temuan', f: function (t) { return '<span class="sel-utama">' + esc(t.uraian) + (t.jumlah_kejadian > 1 ? ' <span class="lencana lencana-ulang" title="Masalah yang sama tercatat ' + t.jumlah_kejadian + ' kali (inspeksi/laporan berbeda)">×' + t.jumlah_kejadian + '</span>' : '') + (t.usulan_docking === 'YA' ? ' <span class="lencana lencana-dock" title="Diusulkan sebagai pekerjaan docking' + (t.pekerjaan_docking_id ? ' (sudah masuk daftar pekerjaan)' : '') + '">' + ikon('anchor', 'ik-s') + 'Docking</span>' : '') + '</span><span class="sub">' + esc([t.temuan_id, t.komponen].filter(Boolean).join(' · ')) + '</span>'; } },
+      { k: 'uraian', l: 'Temuan', f: function (t) { return '<span class="sel-utama">' + (t.prioritas === 'YA' && t.terbuka ? Prioritas.lencana(t) + ' ' : '') + esc(t.uraian) + (t.jumlah_kejadian > 1 ? ' <span class="lencana lencana-ulang" title="Masalah yang sama tercatat ' + t.jumlah_kejadian + ' kali (inspeksi/laporan berbeda)">×' + t.jumlah_kejadian + '</span>' : '') + (t.usulan_docking === 'YA' ? ' <span class="lencana lencana-dock" title="Diusulkan sebagai pekerjaan docking' + (t.pekerjaan_docking_id ? ' (sudah masuk daftar pekerjaan)' : '') + '">' + ikon('anchor', 'ik-s') + 'Docking</span>' : '') + '</span><span class="sub">' + esc([t.temuan_id, t.komponen, t.kode_lokasi ? Area.nama(t.kode_lokasi) : ''].filter(Boolean).join(' · ')) + '</span>'; } },
       { k: 'nama_kapal', l: 'Kapal', f: function (t) { return esc(namaKapalPendek(t.nama_kapal)); } },
       { k: 'sumber', l: 'Sumber', f: function (t) { return esc(t.jenis_inspeksi ? (t.jenis_inspeksi === 'GI' ? 'GI' : t.jenis_inspeksi) : LABEL.sumber[t.sumber] || t.sumber) + (t.jenis_temuan === 'NC' ? ' <span class="lencana">NC</span>' : ''); } },
       { k: 'klasifikasi', l: 'Klasifikasi', nilai: function (t) { return { CRITICAL: 0, MAJOR: 1, MINOR: 2, OBSERVATION: 3 }[t.klasifikasi]; }, f: function (t) { return klas(t.klasifikasi); } },
@@ -21,7 +21,7 @@ var Temuan = {
     if (!Sesi.boleh('TEMUAN', o.id ? 'ubah' : 'tambah')) { Toast.awas('Anda tidak memiliki izin untuk ini.'); return; }
     var d = o.data || {}, ubah = !!o.id;
     var fields = ubah ? [
-      { k: 'uraian', l: 'Uraian temuan', t: 'panjang', w: 1, penuh: 1 }, { k: 'komponen', l: 'Komponen / lokasi' }, { k: 'pic', l: 'PIC' },
+      { k: 'uraian', l: 'Uraian temuan', t: 'panjang', w: 1, penuh: 1 }, { k: 'komponen', l: 'Komponen / lokasi' }, Area.field(d.kode_lokasi), { k: 'pic', l: 'PIC' },
       { k: 'penyebab', l: 'Penyebab', t: 'panjang' }, { k: 'tindakan_perbaikan', l: 'Tindakan perbaikan', t: 'panjang' },
       { k: 'tindakan_pencegahan', l: 'Tindakan pencegahan', t: 'panjang' }, { k: 'rekomendasi', l: 'Rekomendasi', t: 'panjang' }
     ] : [
@@ -29,13 +29,14 @@ var Temuan = {
       { k: 'sumber', l: 'Sumber', t: 'pilih', w: 1, kosong: false, def: 'LAPORAN_KERUSAKAN', o: opsiLabel('sumber').filter(function (x) { return x[0] !== 'INSPEKSI'; }) },
       { k: 'tanggal', l: 'Tanggal ditemukan', t: 'tanggal', w: 1, def: hariIni(), atr: ' max="' + hariIni() + '"' },
       { k: 'jenis_temuan', l: 'Jenis', t: 'pilih', kosong: false, o: [['DEFECT', 'Defect (kerusakan)'], ['NC', 'Non-Conformity (ketidaksesuaian)']] },
-      { k: 'komponen', l: 'Komponen / lokasi', p: 'mis. Mesin induk kiri' }, { k: 'kondisi', l: 'Kondisi', p: 'mis. bocor, aus, tidak berfungsi' },
+      { k: 'komponen', l: 'Komponen / lokasi', p: 'mis. Mesin induk kiri' }, Area.field(d.kode_lokasi), { k: 'kondisi', l: 'Kondisi', p: 'mis. bocor, aus, tidak berfungsi' },
       { k: 'uraian', l: 'Uraian temuan', t: 'panjang', w: 1, penuh: 1 },
       { k: 'klasifikasi', l: 'Klasifikasi', t: 'pilih', w: 1, def: 'MAJOR', kosong: false, o: opsiLabel('klasifikasi'), atr: ' data-ubah="klas"' },
       { k: 'alasan_klasifikasi', l: 'Alasan klasifikasi', p: 'opsional' },
       { k: 'penyebab', l: 'Dugaan penyebab', t: 'panjang' }, { k: 'rekomendasi', l: 'Rekomendasi', t: 'panjang' },
       { k: 'regulasi', l: 'Rujukan regulasi', p: 'opsional' }, { k: 'pic', l: 'PIC' },
-      { k: 'foto', l: 'Foto', t: 'berkas', modul: 'TEMUAN', foto: 1, banyak: 1 }
+      { k: 'foto', l: 'Foto', t: 'berkas', modul: 'TEMUAN', foto: 1, banyak: 1 },
+      { k: 'prioritas', l: '', t: 'cek', teks: 'Tandai sebagai item prioritas (tampil paling atas di daftar temuan)', penuh: 1 }
     ];
     var rec = Laci.buka({ judul: ubah ? 'Ubah rincian temuan' : 'Laporkan temuan / kerusakan', lebar: 'lebar', laci: true, atas: ubah ? '<span class="redup kecil">' + esc(o.id) + '</span>' : '',
       isi: (ubah ? '' : '<div class="kotak kotak-info mb">' + ikon('info') + '<div>Temuan dari inspeksi dicatat otomatis saat mengisi checklist. Formulir ini untuk laporan kerusakan dari kapal, sea trial, docking, atau audit. Batas waktu ditetapkan otomatis sesuai klasifikasi.</div></div>') +
@@ -113,7 +114,7 @@ var Temuan = {
       var t = d.temuan, b = d.boleh;
       var foto = String(t.foto || '').split(',').filter(Boolean);
       var dl = [['Kapal', '<a href="#/kapal/' + encodeURIComponent(t.kapal_id) + '">' + esc(t.nama_kapal) + '</a>'], ['Sumber', esc(t.jenis_inspeksi ? LABEL.jenis_inspeksi[t.jenis_inspeksi] || t.jenis_inspeksi : LABEL.sumber[t.sumber] || t.sumber)],
-        ['Jenis', t.jenis_temuan === 'NC' ? 'Non-Conformity' : 'Defect'], ['Komponen', esc(t.komponen || '–')], ['Kondisi', esc(t.kondisi || '–')], ['PIC', esc(t.pic || '–')]]
+        ['Jenis', t.jenis_temuan === 'NC' ? 'Non-Conformity' : 'Defect'], ['Komponen', esc(t.komponen || '–')], ['Area / lokasi', esc(t.nama_lokasi || (t.kode_lokasi ? Area.nama(t.kode_lokasi) : '–'))], ['Kondisi', esc(t.kondisi || '–')], ['PIC', esc(t.pic || '–')]]
         .concat(t.pemeriksa ? [['Pemeriksa', esc(t.pemeriksa)]] : []).concat(t.ref_asli ? [['Ref. rekap', '<span class="mono">' + esc(t.ref_asli) + '</span>']] : []).concat([
         ['Dicatat', tgl(String(t.dibuat_pada).slice(0, 10)) + (t.umur != null && t.terbuka ? ' <span class="redup kecil">(' + t.umur + ' hari)</span>' : '')],
         ['Batas waktu', t.batas_waktu ? tgl(t.batas_waktu) + (t.terbuka && t.sisa != null ? ' <b style="color:' + (t.sisa < 0 ? 'var(--brick)' : 'inherit') + '">(' + sisaTeks(t.sisa) + ')</b>' : '') : '–'],
@@ -121,8 +122,9 @@ var Temuan = {
       var tl = d.tindak_lanjut;
       var kj = d.kejadian || [], mirip = d.mirip || [], prb = d.perbaikan || [], pgd = d.pengadaan || [];
       rec.setIsi((d.dialihkan_dari ? '<div class="kotak kotak-info mb">' + ikon('copy') + '<div>Temuan <b>' + esc(d.dialihkan_dari) + '</b> sudah digabung ke temuan ini (masalah yang sama).</div></div>' : '') +
-        '<div class="baris bungkus mb">' + klas(t.klasifikasi) + pil('temuan', t.status) + (t.lewat ? '<span class="pil p-tidak">' + ikon('clock', 'ik-s') + 'Lewat batas</span>' : '') + (t.jumlah_kejadian > 1 ? '<span class="lencana lencana-ulang" title="Masalah yang sama tercatat di beberapa inspeksi/laporan">Tercatat ' + t.jumlah_kejadian + '×</span>' : '') + '<span class="redup kecil">' + esc(t.temuan_id) + '</span>' + (b.ubah_status ? '<button class="tbl tbl-kecil" data-aksi="ubahStatus">' + ikon('pencil', 'ik-s') + 'Ubah batas waktu & status</button>' : '') + '</div>' +
+        '<div class="baris bungkus mb">' + Prioritas.lencana(t) + klas(t.klasifikasi) + pil('temuan', t.status) + (t.lewat ? '<span class="pil p-tidak">' + ikon('clock', 'ik-s') + 'Lewat batas</span>' : '') + (t.jumlah_kejadian > 1 ? '<span class="lencana lencana-ulang" title="Masalah yang sama tercatat di beberapa inspeksi/laporan">Tercatat ' + t.jumlah_kejadian + '×</span>' : '') + '<span class="redup kecil">' + esc(t.temuan_id) + '</span>' + (b.ubah_status ? '<button class="tbl tbl-kecil" data-aksi="ubahStatus">' + ikon('pencil', 'ik-s') + 'Ubah batas waktu & status</button>' : '') + '</div>' +
         '<p style="font-size:16px;color:var(--espresso);margin:0 0 14px;white-space:pre-wrap">' + esc(t.uraian) + '</p>' +
+        (t.prioritas === 'YA' ? '<div class="kotak kotak-peringatan mb">' + ikon('star') + '<div><b>Item prioritas</b>' + (t.prioritas_catatan ? ': ' + esc(t.prioritas_catatan) : '') + '<span class="redup kecil"> · ditandai ' + esc(t.prioritas_oleh || '') + (t.prioritas_pada ? ' ' + tgl(String(t.prioritas_pada).slice(0, 10)) : '') + '</span></div></div>' : '') +
         (t.alasan_klasifikasi ? '<p class="redup kecil" style="margin-top:-6px">Alasan klasifikasi: ' + esc(t.alasan_klasifikasi) + '</p>' : '') +
         '<div class="dl mb">' + dl.map(function (x) { return '<div><dt>' + x[0] + '</dt><dd>' + x[1] + '</dd></div>'; }).join('') + '</div>' +
         (d.inspeksi ? '<div class="kotak kotak-info mb">' + ikon('clipboard-check') + '<div class="isi-flex">Dari <a href="' + Inspeksi.href(d.inspeksi.inspeksi_id) + '">' + esc(LABEL.jenis_inspeksi[d.inspeksi.jenis] || d.inspeksi.jenis) + ' ' + tgl(d.inspeksi.tgl) + '</a>' + (t.item ? '<br><span class="kecil">Item ' + esc(t.item.no || t.item.kode) + ' · ' + esc(t.item.bagian) + ': ' + esc(t.item.uraian) + '</span>' : '') + '</div></div>' : '') +
@@ -158,6 +160,7 @@ var Temuan = {
       if (b.pengadaan && window.Inventaris) lain.push({ t: 'Ajukan kebutuhan pengadaan', ikon: 'send', fn: function () { Inventaris.formPengadaan({ kapal_id: t.kapal_id, sumber: 'TEMUAN', ref_id: t.temuan_id, uraian: 'Kebutuhan untuk perbaikan: ' + (t.komponen ? t.komponen + ' - ' : '') + t.uraian, prioritas: t.klasifikasi === 'CRITICAL' ? 'TINGGI' : 'SEDANG' }); } });
       if (b.inventaris) lain.push({ t: 'Perbarui peralatan di Inventaris', ikon: 'package', fn: function () { V21.perbaruiDariTemuan(t); } });
       if (b.taut_inventaris) lain.push({ t: d.inventaris && d.inventaris.inventaris_id ? 'Ganti tautan peralatan inventaris' : 'Tautkan ke peralatan inventaris', ikon: 'package', fn: function () { V21.tautkanInv(t); } });
+      if (b.prioritas) lain.push({ t: t.prioritas === 'YA' ? 'Lepas dari prioritas' : 'Tandai sebagai prioritas', ikon: 'star', fn: function () { Prioritas.ubah(t); } });
       if (b.usul_docking) lain.push({ t: t.usulan_docking === 'YA' ? 'Ubah usulan pekerjaan docking' : 'Usulkan pekerjaan docking', ikon: 'anchor', fn: function () { Temuan.usulDocking(t, d); } });
       if (b.ubah_status) lain.push({ t: 'Ubah batas waktu & status', ikon: 'calendar-clock', fn: function () { Temuan.ubahStatus(t, b); } });
       if (b.ubah) lain.push({ t: 'Ubah rincian', ikon: 'pencil', fn: function () { Temuan.form({ id: t.temuan_id, data: t }); } });
@@ -322,12 +325,15 @@ Router.daftar('temuan', {
       var critical = hitung(d.rows, function (t) { return t.terbuka && t.klasifikasi === 'CRITICAL'; });
       ctx.el.innerHTML = '<div class="kepala-hal"><div><h1>Temuan</h1><p>Defect list & non-conformity terpadu dari inspeksi, GI, laporan kerusakan, sea trial, docking, dan audit.</p></div><div class="baris bungkus">' +
         '<button class="tbl" data-aksi="ganda" title="Cari temuan terbuka yang tercatat lebih dari sekali">' + ikon('copy') + 'Periksa ganda</button>' +
+        (Sesi.boleh('TEMUAN', 'ubah') ? '<button class="tbl" data-aksi="pilihPrioritas" title="Centang temuan terbuka yang harus diprioritaskan">' + ikon('star') + 'Pilih prioritas</button>' : '') +
         '<button class="tbl" data-aksi="ekspor">' + ikon('download') + 'Ekspor</button>' + (d.boleh.tambah ? '<button class="tbl tbl-utama" data-aksi="baru">' + ikon('plus') + 'Laporkan Temuan</button>' : '') + '</div></div>' +
         '<div class="grid g4 kpi-grid mb">' + kpi('terbuka', 'Terbuka', 'tidak', R.terbuka) + kpi('critical', 'Critical terbuka', 'tidak', critical) + kpi('lewat', 'Lewat batas', 'syarat', R.lewat) + kpi('verifikasi', 'Menunggu verifikasi', '', R.status.PENDING_VERIFICATION || 0) + '</div>' +
         '<div class="kartu filter-bar mb">' + (Sesi.boot.kapal.length > 1 ? pilihFilter('kapal_id', 'Kapal', opsiKapal(), q.kapal_id) : '') +
           pilihFilter('status', 'Status', [['TERBUKA', 'Semua yang terbuka'], ['OPEN', 'Terbuka (baru)'], ['IN_PROGRESS', 'Proses'], ['PENDING_VERIFICATION', 'Menunggu verifikasi'], ['REJECTED', 'Bukti ditolak'], ['CLOSED', 'Selesai'], ['SEMUA', 'Semua status']], q.status).replace('<option value="">Semua</option>', '') +
           pilihFilter('klasifikasi', 'Klasifikasi', opsiLabel('klasifikasi'), q.klasifikasi) +
           pilihFilter('sumber', 'Sumber', opsiSumberTemuan(), q.sumber) +
+          (Area.daftar().length ? pilihFilter('lokasi', 'Area / lokasi', [['-', '(Belum ada area)']].concat(Area.opsi(q.lokasi && q.lokasi !== '-' ? q.lokasi : '')), q.lokasi) : '') +
+          '<label class="cek" style="align-self:end;padding-bottom:9px"><input type="checkbox" data-ubah="prio"' + (q.prio ? ' checked' : '') + '> ' + ikon('star', 'ik-s') + 'Prioritas (' + (R.prioritas || 0) + ')</label>' +
           '<label class="cek" style="align-self:end;padding-bottom:9px"><input type="checkbox" data-ubah="lewat"' + (q.lewat ? ' checked' : '') + '> Lewat batas</label>' +
           '<label class="cek" style="align-self:end;padding-bottom:9px"><input type="checkbox" data-ubah="usulDock"' + (q.dock ? ' checked' : '') + '> Usulan docking (' + hitung(d.rows, function (r) { return r.usulan_docking === 'YA' && r.terbuka; }) + ')</label>' +
           cariFilter(q.q, 'Cari uraian / komponen / ID') + '<button class="tbl tbl-kecil" data-aksi="segarkan">' + ikon('refresh-cw', 'ik-s') + 'Segarkan</button></div>' +
@@ -342,11 +348,13 @@ Router.daftar('temuan', {
           if (q.sumber && (r.jenis_inspeksi || r.sumber) !== q.sumber) return false;
           if (q.lewat && !r.lewat) return false;
           if (q.dock && r.usulan_docking !== 'YA') return false;
+          if (q.prio && r.prioritas !== 'YA') return false;
+          if (q.lokasi && (q.lokasi === '-' ? !!r.kode_lokasi : r.kode_lokasi !== q.lokasi)) return false;
           if (q.k === 'critical' && !(r.terbuka && r.klasifikasi === 'CRITICAL')) return false;
           if (q.k === 'lewat' && !r.lewat) return false;
           if (q.k === 'verifikasi' && r.status !== 'PENDING_VERIFICATION') return false;
           if (q.k === 'terbuka' && !r.terbuka) return false;
-          if (t && (r.temuan_id + ' ' + r.uraian + ' ' + r.komponen + ' ' + r.nama_kapal).toLowerCase().indexOf(t) < 0) return false;
+          if (t && (r.temuan_id + ' ' + r.uraian + ' ' + r.komponen + ' ' + r.nama_kapal + ' ' + (r.kode_lokasi ? Area.nama(r.kode_lokasi) : '')).toLowerCase().indexOf(t) < 0) return false;
           return true;
         });
       };
@@ -355,6 +363,8 @@ Router.daftar('temuan', {
       var ubahQ = function (p) { gantiQ(ctx, Object.assign({}, q, p)); q = ctx.q; if (!q.status) q.status = 'TERBUKA'; };
       ctx.aksi.saring = function (el) { var p = {}; p[el.name] = el.value; ubahQ(p); tabel.set(saring()); };
       ctx.aksi.lewat = function (el) { ubahQ({ lewat: el.checked ? '1' : '' }); tabel.set(saring()); };
+      ctx.aksi.prio = function (el) { ubahQ({ prio: el.checked ? '1' : '' }); tabel.set(saring()); };
+      ctx.aksi.pilihPrioritas = function () { Prioritas.pilih(saring(), function () { ctx.muatUlang(); }); };
       ctx.aksi.usulDock = function (el) { ubahQ({ dock: el.checked ? '1' : '' }); tabel.set(saring()); };
       ctx.aksi.cari = debounce(function (el) { ubahQ({ q: el.value }); tabel.set(saring()); }, 160);
       ctx.aksi.kpi = function (el) { var v = el.getAttribute('data-v'); ubahQ({ k: q.k === v ? '' : v, status: q.k === v ? q.status : 'TERBUKA' }); ctx.muatUlang(); };
@@ -365,8 +375,8 @@ Router.daftar('temuan', {
         Ekspor.menu(el, function () {
           var rows = saring();
           return { judul: 'Defect List / Daftar Temuan', lanskap: true, nama: 'Temuan_' + hariIni(), meta: [['Per tanggal', tgl(d.hari, true)], ['Jumlah', rows.length], ['Terbuka (semua)', R.terbuka], ['Lewat batas', R.lewat]],
-            bagian: [{ judul: 'Temuan', waMaks: 40, tabel: { kepala: ['ID', 'Kapal', 'Sumber', 'Uraian', 'Komponen', 'Klasifikasi', 'Tercatat (x)', 'Batas waktu', 'Sisa hari', 'Status', 'PIC', 'Usulan docking'],
-              baris: rows.map(function (t) { return [t.temuan_id, t.nama_kapal, t.jenis_inspeksi || LABEL.sumber[t.sumber] || t.sumber, t.uraian, t.komponen, LABEL.klasifikasi[t.klasifikasi], t.jumlah_kejadian || 1, t.batas_waktu, t.sisa == null ? '' : t.sisa, LABEL.temuan[t.status] || t.status, t.pic, t.usulan_docking === 'YA' ? 'Ya' : '']; }) } }] };
+            bagian: [{ judul: 'Temuan', waMaks: 40, tabel: { kepala: ['ID', 'Kapal', 'Sumber', 'Uraian', 'Komponen', 'Area / lokasi', 'Prioritas', 'Klasifikasi', 'Tercatat (x)', 'Batas waktu', 'Sisa hari', 'Status', 'PIC', 'Usulan docking'],
+              baris: rows.map(function (t) { return [t.temuan_id, t.nama_kapal, t.jenis_inspeksi || LABEL.sumber[t.sumber] || t.sumber, t.uraian, t.komponen, t.kode_lokasi ? Area.nama(t.kode_lokasi) : '', t.prioritas === 'YA' ? 'Ya' : '', LABEL.klasifikasi[t.klasifikasi], t.jumlah_kejadian || 1, t.batas_waktu, t.sisa == null ? '' : t.sisa, LABEL.temuan[t.status] || t.status, t.pic, t.usulan_docking === 'YA' ? 'Ya' : '']; }) } }] };
         }, { modul: 'TEMUAN', tambahan: [DefectList.butirMenu(function () { return saring().map(function (t) { return t.temuan_id; }); })] });
       };
     });

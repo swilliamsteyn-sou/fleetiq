@@ -241,6 +241,7 @@ var HalFormulir = {
       o.punyaLayanan ? { k: 'layanan', l: 'Berlaku untuk layanan kapal', t: 'pilih', kosong: 'Semua kapal', o: [['REGULER', 'Reguler'], ['EKSPRES', 'Ekspres']] } : null,
       { k: 'regulasi', l: 'Kode regulasi', p: 'pisahkan ;' }, { k: 'rujukan_detail', l: 'Rujukan detail', p: 'mis. Pasal 5 ayat 2' },
       { k: 'kode_inventaris', l: 'Peralatan inventaris terkait', p: 'mis. INV-LJD; INV-LJA' },
+      Object.assign(Area.field(nilai.kode_lokasi), { b: 'Temuan dari item ini otomatis memakai area ini.' + (ro ? ' Untuk versi yang sudah terbit, atur area lewat Master Data → Area / Lokasi → Hubungkan ke item inspeksi.' : '') }),
       { k: 'wajib_foto', l: '', t: 'cek', teks: 'Wajib lampiran (foto/video/dokumen) bila tidak memenuhi' },
       { k: 'aktif', l: '', t: 'saklar', teks: 'Item aktif (matikan untuk menyembunyikan dari inspeksi baru)' }
     ].filter(Boolean).map(function (x) { if (ro && x.t !== 'grup') x.nonaktif = true; return x; });

@@ -483,6 +483,10 @@ body.padat .mb { margin-bottom: 12px; }
 .aktif-kpi { box-shadow: 0 0 0 2px var(--maroon) inset; }
 .lencana-ulang { background: var(--standby-bg); color: var(--standby); border-color: transparent; }
 .lencana-dock { background: #e7e0f3; color: #4b3a78; border-color: transparent; }
+.lencana-prioritas { background: #fbeccd; color: #7a4a00; border-color: #e9c27a; font-weight: 700; }
+.lencana-prioritas .ik, .lencana-area .ik { vertical-align: -2px; margin-right: 3px; }
+.lencana-prioritas svg { fill: currentColor; }
+.lencana-area { background: #e3eef0; color: #24525c; border-color: transparent; }
 .lencana-blm { background: #ece7e1; color: #5f554b; border-color: transparent; }
 .item .petunjuk.tercatat { background: var(--syarat-bg); color: var(--espresso); display: flex; gap: 6px; align-items: flex-start; }
 .item .petunjuk.tercatat a { font-weight: 700; color: var(--maroon); }

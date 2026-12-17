@@ -545,6 +545,17 @@ Router.daftar('perawatan', {
  * ===================================================================== */
 var Docking = {
   href: function (id) { return '#/docking/' + encodeURIComponent(id); },
+  /** v2.15: ringkasan sinkron otomatis ke Data Kapal & temuan (dari jawaban dck.simpan / dck.status). */
+  teksSinkron: function (r) {
+    r = r || {}; var k = r.kapal || {}, u = [];
+    if (k.tgl_docking_berikut !== undefined) u.push('Docking Berikut ' + (k.tgl_docking_berikut ? tgl(k.tgl_docking_berikut) : 'dikosongkan'));
+    if (k.tgl_docking_terakhir !== undefined) u.push('Docking Terakhir ' + tgl(k.tgl_docking_terakhir));
+    if (k.tgl_special_survey_terakhir !== undefined) u.push('Special Survey Terakhir ' + tgl(k.tgl_special_survey_terakhir));
+    var t = u.length ? ' Data Kapal diperbarui: ' + u.join(', ') + '.' : '';
+    if (r.temuan_disesuaikan) t += ' Batas waktu ' + r.temuan_disesuaikan + ' temuan ikut tanggal docking.';
+    if (r.temuan_dilepas) t += ' ' + r.temuan_dilepas + ' temuan dilepas dari docking ini dan tetap berstatus usulan docking.';
+    return t;
+  },
   form: function (o) {
     o = o || {};
     if (!Sesi.boleh('DOCKING', o.id ? 'ubah' : 'tambah')) { Toast.awas('Anda tidak memiliki izin untuk ini.'); return; }
@@ -568,7 +579,7 @@ var Docking = {
           Object.keys(x).forEach(function (k) { if (k.indexOf('tm_') === 0) { if (x[k] === 'YA') dari.push(k.slice(3)); delete x[k]; } }); delete x.x;
           if (ubah) x.kapal_id = d.kapal_id;
           sibuk(btn, T('dck.simpan', { id: o.id || '', data: x, dari_temuan: dari }, { sesudah: sesudahPlus([]) })).then(function (r) {
-            Laci.tutupSemua(); Toast.ok(ubah ? 'Data docking tersimpan.' : 'Rencana docking dibuat' + (dari.length ? ' dengan ' + dari.length + ' pekerjaan dari temuan.' : '.'));
+            Laci.tutupSemua(); Toast.ok((ubah ? 'Data docking tersimpan.' : 'Rencana docking dibuat' + (dari.length ? ' dengan ' + dari.length + ' pekerjaan dari temuan.' : '.')) + Docking.teksSinkron(r));
             if (!ubah) location.hash = Docking.href(r.id); else segarkanHalaman();
           }).catch(function (er) { if (er.code === 'CONFLICT' && er.fields && er.fields.id) { Toast.awas(er.message); return; } if (!Form.galat(f, er)) Toast.galat(er); });
         }
@@ -601,7 +612,7 @@ var Docking = {
       kaki: '<button class="tbl" data-aksi="tutup">Batal</button><button class="tbl ' + (status === 'BATAL' ? 'tbl-bahaya' : 'tbl-utama') + '" data-aksi="simpan">' + ikon('save') + 'Simpan</button>',
       aksi: { simpan: function (btn) {
         var f = $('form', rec.el); if (!Form.cekWajib(f)) return; var x = Form.baca(f); x.id = dk.docking_id; x.status = status;
-        F2.tulis(btn, 'dck.status', x, function (r) { return 'Status docking: ' + LABEL.docking[status] + '.' + (r.status_kapal ? ' Status kapal: ' + (LABEL.operasi[r.status_kapal] || r.status_kapal) + '.' : ''); }, f).then(function () { Q('auth.boot', {}, { paksa: true }).then(function (b) { Sesi.terapkanBoot(b); }).catch(function () { }); }).catch(function () { });
+        F2.tulis(btn, 'dck.status', x, function (r) { return 'Status docking: ' + LABEL.docking[status] + '.' + (r.status_kapal ? ' Status kapal: ' + (LABEL.operasi[r.status_kapal] || r.status_kapal) + '.' : '') + Docking.teksSinkron(r); }, f).then(function () { Q('auth.boot', {}, { paksa: true }).then(function (b) { Sesi.terapkanBoot(b); }).catch(function () { }); }).catch(function () { });
       } } });
   },
   formPekerjaan: function (dk, d, meta) {
@@ -745,7 +756,7 @@ Router.daftar('docking', {
       var dk = function (r) { return !q.kapal_id || r.kapal_id === q.kapal_id; }, thn = hariIni().slice(0, 4);
       var jalan = d.rows.filter(function (r) { return dk(r) && ['SELESAI', 'BATAL', 'RENCANA'].indexOf(r.status) < 0; });
       ctx.el.innerHTML = '<div class="kepala-hal"><div><h1>Docking</h1><p>Rencana dan monitoring docking, daftar pekerjaan galangan, sea trial, dan masa pemeliharaan.</p></div><div class="baris bungkus">' +
-        '<button class="tbl" data-aksi="ekspor">' + ikon('download') + 'Ekspor</button>' + (d.boleh.tambah ? '<button class="tbl tbl-utama" data-aksi="tambah">' + ikon('plus') + 'Rencana Docking</button>' : '') + '</div></div>' +
+        '<button class="tbl" data-aksi="ekspor">' + ikon('download') + 'Ekspor</button>' + (Sesi.boleh('KAPAL', 'ubah') && Sesi.boot && Sesi.boot.cakupan_semua ? '<button class="tbl" data-aksi="sinkron" title="Hitung ulang Docking Terakhir / Berikut di Data Kapal dan sijil terakhir Buku Pelaut">' + ikon('refresh-cw') + 'Sinkronkan ke Data Kapal</button>' : '') + (d.boleh.tambah ? '<button class="tbl tbl-utama" data-aksi="tambah">' + ikon('plus') + 'Rencana Docking</button>' : '') + '</div></div>' +
         '<div class="grid g4 kpi-grid mb">' + F2.kpi(jalan.length, 'Sedang berjalan', 'syarat', 'kpi', 'jalan', q.k === 'jalan') + F2.kpi(hitung(d.rows, function (r) { return dk(r) && r.status === 'RENCANA'; }), 'Direncanakan', '', 'kpi', 'rencana', q.k === 'rencana') +
           F2.kpi(hitung(d.rows, function (r) { return dk(r) && r.status === 'PEMELIHARAAN'; }), 'Masa pemeliharaan', '') + F2.kpi(hitung(d.rows, function (r) { return dk(r) && r.status === 'SELESAI' && String(r.tgl_serah_terima || r.tgl_turun_dok).slice(0, 4) === thn; }), 'Selesai ' + thn, 'laik') + '</div>' +
         '<div class="kartu filter-bar mb">' + F2.filterKapal(q) + pilihFilter('status', 'Status', opsiLabel('docking'), q.status) + pilihFilter('jenis', 'Jenis', opsiLabel('jenis_dck'), q.jenis) + cariFilter(q.q, 'Cari galangan / ID') + '</div><div class="kartu" data-tabel></div>';
@@ -758,6 +769,11 @@ Router.daftar('docking', {
       var ubahQ = function (p) { gantiQ(ctx, Object.assign({}, q, p)); q = ctx.q; tabel.set(saring()); };
       ctx.aksi.saring = function (el) { var p = {}; p[el.name] = el.value; ubahQ(p); };
       ctx.aksi.cari = debounce(function (el) { ubahQ({ q: el.value }); }, 160);
+      ctx.aksi.sinkron = function (btn) {
+        sibuk(btn, T('sinkron.semua', {}, { sesudah: sesudahPlus([]) })).then(function (r) {
+          Toast.ok(r.kapal || r.buku_pelaut ? 'Sinkron selesai: ' + r.kapal + ' kapal dan ' + r.buku_pelaut + ' buku pelaut diperbarui.' : 'Semua data sudah sinkron.'); segarkanHalaman();
+        }).catch(Toast.galat.bind(Toast));
+      };
       ctx.aksi.kpi = function (el) { var v = el.getAttribute('data-v'); gantiQ(ctx, Object.assign({}, q, { k: q.k === v ? '' : v })); ctx.muatUlang(); };
       ctx.aksi.tambah = function () { Docking.form({ kapal_id: q.kapal_id }); };
       ctx.aksi.ekspor = function (el) { Ekspor.menu(el, function () { var rs = saring(); return { judul: 'Daftar Docking', lanskap: true, meta: [['Tanggal', tgl(hariIni(), true)], ['Jumlah', rs.length]], bagian: [{ judul: 'Docking', tabel: { kepala: ['ID', 'Kapal', 'Jenis', 'Galangan', 'Rencana naik', 'Naik dok', 'Turun dok', 'Lama (hari)', 'Progres', 'Pekerjaan', 'Status'], baris: rs.map(function (r) { return [r.docking_id, r.nama_kapal, LABEL.jenis_dck[r.jenis] || r.jenis, r.galangan, r.tgl_rencana_naik, r.tgl_naik_dok, r.tgl_turun_dok, r.lama_dok == null ? '' : r.lama_dok, (r.progres_persen || 0) + '%', r.pekerjaan_selesai + '/' + r.jumlah_pekerjaan, LABEL.docking[r.status]]; }) } }] }; }, { modul: 'DOCKING' }); };

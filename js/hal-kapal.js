@@ -52,6 +52,10 @@ var Kapal = {
         if (c.tipe.indexOf('pilih:') === 0) { f.t = 'pilih'; f.o = c.tipe.slice(6).split(','); }
         if (c.tipe.indexOf('ref:') === 0) { f.t = 'pilih'; f.o = (d.refs[c.tipe.slice(4)] || []).map(function (o) { return [o.v, o.t]; }); }
         if (c.k === 'kapal_id') { f.p = d.meta.contohId; f.nonaktif = !!id; f.b = 'Format VSL-XXX (3 huruf).'; }
+        // v2.15: kolom yang diisi otomatis dari menu Docking
+        if (c.k === 'tgl_docking_berikut') f.b = 'Otomatis dari Rencana Docking (menu Docking). Bila diubah di sini, rencana naik dok docking yang masih Rencana ikut bergeser.';
+        if (c.k === 'tgl_docking_terakhir') f.b = 'Otomatis dari tanggal naik dok terakhir di menu Docking.';
+        if (c.k === 'tgl_special_survey_terakhir') f.b = 'Otomatis dari docking berjenis Special Survey.';
         fields.push(f);
       });
       var rec = Laci.buka({ judul: id ? 'Ubah data ' + (row.nama_kapal || id) : 'Tambah kapal', lebar: 'lebar', laci: true,
@@ -59,8 +63,8 @@ var Kapal = {
         kaki: '<button class="tbl" data-aksi="tutup">Batal</button><button class="tbl tbl-utama" data-aksi="simpan">' + ikon('save') + 'Simpan</button>',
         aksi: { simpan: function () {
           var f = $('form', rec.el); if (!Form.cekWajib(f)) return; var data = Form.baca(f); if (id) data.kapal_id = id;
-          sibuk($('[data-aksi=simpan]', rec.el), T('data.simpan', { entitas: 'kapal', id: id || '', data: data })).then(function () {
-            rec.tutup(); Toast.ok('Data kapal tersimpan.'); return Q('auth.boot', {}, { paksa: true }).then(function (b) { Sesi.terapkanBoot(b); Router.ctx && Router.ctx.muatUlang(); });
+          sibuk($('[data-aksi=simpan]', rec.el), T('data.simpan', { entitas: 'kapal', id: id || '', data: data })).then(function (r) {
+            var sk = r && r.sinkron; rec.tutup(); Toast.ok('Data kapal tersimpan.' + (sk && sk.docking_ikut ? ' Rencana naik dok ' + sk.docking_ikut + ' di menu Docking ikut disesuaikan.' : '')); return Q('auth.boot', {}, { paksa: true }).then(function (b) { Sesi.terapkanBoot(b); Router.ctx && Router.ctx.muatUlang(); });
           }).catch(function (er) { if (!Form.galat(f, er)) Toast.galat(er); });
         } } });
     }).catch(Toast.galat.bind(Toast));

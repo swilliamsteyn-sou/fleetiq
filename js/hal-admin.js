@@ -42,14 +42,14 @@ var Admin = {
 /* ============================ MASTER DATA ============================ */
 var Master = {
   ENT: [['kapal', 'Kapal', 'ship'], ['regional', 'Regional', 'map-pin'], ['cabang', 'Cabang', 'building-2'], ['pelabuhan', 'Pelabuhan', 'anchor'], ['jabatan', 'Jabatan', 'users'],
-    ['katalog_kapal', 'Katalog Sertifikat Kapal', 'badge-check'], ['katalog_kru', 'Katalog Sertifikat Kru', 'book-user'], ['regulasi', 'Regulasi', 'book-open'], ['katalog_inventaris', 'Katalog Inventaris', 'package'], ['impor', 'Impor Data', 'file-up']],
+    ['katalog_kapal', 'Katalog Sertifikat Kapal', 'badge-check'], ['katalog_kru', 'Katalog Sertifikat Kru', 'book-user'], ['regulasi', 'Regulasi', 'book-open'], ['katalog_inventaris', 'Katalog Inventaris', 'package'], ['area_lokasi', 'Area / Lokasi', 'map-pinned'], ['impor', 'Impor Data', 'file-up']],
   KATALOG: [['REGULASI', 'regulasi.csv', 'Regulasi'], ['PILAR', 'pilar_kelaiklautan.csv', 'Pilar kelaiklautan'], ['JABATAN', 'jabatan.csv', 'Jabatan & urutan sijil'],
     ['KAPAL', 'kapal_id.csv', 'Kapal (kode baku VSL-XXX)'], ['KATALOG_SERTIFIKAT_KAPAL', 'katalog_sertifikat_kapal.csv', 'Katalog sertifikat kapal'],
     ['KATALOG_SERTIFIKAT_KRU', 'katalog_sertifikat_kru.csv', 'Katalog sertifikat kru'], ['ITEM_CHECKLIST', 'checklist_item_master.csv', 'Item checklist KDK, SPM, VOTE, GI'], ['KATALOG_INVENTARIS', 'katalog_inventaris.csv', 'Katalog inventaris & peralatan']],
   DATA: [['KAPAL_DETAIL', '1_kapal_detail.csv', 'Data kapal (detail)'], ['SERTIFIKAT_KAPAL', '2_sertifikat_kapal.csv', 'Sertifikat kapal'], ['KRU', '3_kru.csv', 'Kru'],
     ['PENEMPATAN_KRU', '4_penempatan_kru.csv', 'Penempatan kru'], ['SERTIFIKAT_KRU', '5_sertifikat_kru.csv', 'Sertifikat kru'], ['BUKU_PELAUT', '6_buku_pelaut.csv', 'Buku pelaut'],
     ['AKUN_BUKU_PELAUT', '6b_akun_buku_pelaut.csv', 'Akun buku pelaut online (email & username, tanpa sandi)'],
-    ['TEMUAN_AUDIT', '7_temuan_audit_gi.csv', 'Temuan audit eksternal (GI)'], ['TEMUAN_K4L', '8_temuan_k4l.csv', 'Temuan audit internal (K4L)'], ['PKL_KRU', 'pkl_kru.csv', 'PKL (opsional)'], ['SAFE_MANNING', 'safe_manning.csv', 'Safe Manning (tersedia di data/ situs)'],
+    ['TEMUAN_AUDIT', '7_temuan_audit_gi.csv', 'Temuan audit eksternal (GI)'], ['TEMUAN_K4L', '8_temuan_k4l.csv', 'Temuan audit internal (K4L)'], ['TEMUAN_DOK', '9_temuan_dok.csv', 'Temuan pemeriksaan docking (sheet Dok)'], ['PKL_KRU', 'pkl_kru.csv', 'PKL (opsional)'], ['SAFE_MANNING', 'safe_manning.csv', 'Safe Manning (tersedia di data/ situs)'],
     ['OPS_PERJALANAN', 'ops_perjalanan.csv', 'Operasional: perjalanan (cadangan sinkron)'], ['OPS_BBM', 'ops_bbm.csv', 'Operasional: ROB / BBM (cadangan sinkron)']],
   awal: function () { return Sesi.boleh('KAPAL', 'lihat') ? 'kapal' : 'regional'; },
   /** Field formulir dari meta entitas (dipakai juga oleh tombol "Ubah data kapal"). */
@@ -58,9 +58,14 @@ var Master = {
     d.meta.kolom.forEach(function (c) {
       if (c.grup && c.grup !== grup) { grup = c.grup; out.push({ t: 'grup', l: grup }); }
       var f = { k: c.k, l: c.label, w: c.wajib, t: c.tipe === 'kode' ? 'kode' : c.tipe === 'angka' ? 'angka' : c.tipe === 'tanggal' ? 'tanggal' : c.tipe === 'panjang' ? 'panjang' : c.tipe === 'email' ? 'email' : 'teks' };
-      if (c.tipe.indexOf('pilih:') === 0) { f.t = 'pilih'; f.o = c.tipe.slice(6).split(','); }
+      if (c.tipe.indexOf('pilih:') === 0) { f.t = 'pilih'; f.o = c.tipe.slice(6).split(','); if (d.kelompok && c.k === 'kelompok') f.o = f.o.map(function (v) { return [v, d.kelompok[v] || v]; }); }
+      // v2.15: kolom Data Kapal yang diisi otomatis dari menu Docking
+      if (c.k === 'tgl_docking_berikut') f.b = 'Otomatis dari Rencana Docking (menu Docking). Bila diubah di sini, rencana naik dok docking yang masih Rencana ikut bergeser.';
+      if (c.k === 'tgl_docking_terakhir') f.b = 'Otomatis dari tanggal naik dok terakhir di menu Docking.';
+      if (c.k === 'tgl_special_survey_terakhir') f.b = 'Otomatis dari docking berjenis Special Survey.';
+      if (c.k === 'kata_kunci') f.b = 'Pisahkan dengan koma. Dipakai untuk usulan area otomatis (item checklist & impor temuan).';
       if (c.tipe.indexOf('ref:') === 0) { f.t = 'pilih'; f.o = (d.refs[c.tipe.slice(4)] || []).map(function (o) { return [o.v, o.t]; }); }
-      if (c.k === d.meta.pk) { f.p = d.meta.contohId; f.nonaktif = !!id; f.b = id ? 'Kode tidak dapat diubah.' : 'Contoh format: ' + d.meta.contohId; }
+      if (c.k === d.meta.pk) { f.p = d.meta.contohId; f.nonaktif = !!id; f.b = id ? 'Kode tidak dapat diubah.' : (d.meta.kodeOtomatis ? 'Kosongkan untuk kode otomatis dari nama. ' : '') + 'Contoh format: ' + d.meta.contohId; }
       out.push(f);
     });
     return out;
@@ -77,8 +82,9 @@ var Master = {
       aksi: {
         simpan: function (btn) {
           var f = $('form', rec.el); if (!Form.cekWajib(f)) return; var data = Form.baca(f); if (id) data[pk] = id;
-          sibuk(btn, T('data.simpan', { entitas: entitas, id: id || '', data: data }, { sesudah: Admin.sesudahBoot([['data.list', { entitas: entitas }]]) })).then(function () {
-            rec.tutup(); Admin.terapkanBoot(); segarkanHalaman(); Toast.ok(d.meta.judul + ' tersimpan.');
+          sibuk(btn, T('data.simpan', { entitas: entitas, id: id || '', data: data }, { sesudah: Admin.sesudahBoot([['data.list', { entitas: entitas }]]) })).then(function (r) {
+            var sk = r && r.sinkron;
+            rec.tutup(); Admin.terapkanBoot(); segarkanHalaman(); Toast.ok(d.meta.judul + ' tersimpan.' + (sk && sk.docking_ikut ? ' Rencana naik dok ' + sk.docking_ikut + ' di menu Docking ikut disesuaikan.' : ''));
           }).catch(function (er) { if (!Form.galat(f, er)) Toast.galat(er); });
         },
         status: function (btn) {
@@ -120,7 +126,7 @@ var Master = {
       '<section class="kartu"><div class="kartu-kepala"><h3>' + ikon('file-up') + 'Data migrasi (file lama)</h3></div><div class="kartu-isi">' +
         '<div class="kotak kotak-peringatan mb">' + ikon('lock') + '<div>Berkas CSV migrasi memuat data pribadi kru. Simpan hanya di komputer admin, <b>jangan</b> diunggah ke repositori GitHub.</div></div>' +
         '<form class="form" novalidate data-kirim="pindaiData">' + Form.satu({ k: 'jenis', l: 'Jenis data', t: 'pilih', w: 1, kosong: false, o: Master.DATA.map(function (x) { var no = /^(\d+b?)_/.exec(x[1]); return [x[0], (no ? no[1] + '. ' : '') + x[2] + ' — ' + x[1]]; }), def: st.jenis }) +
-        '<div class="fld penuh"><label>Berkas CSV</label><input type="file" accept=".csv,text/csv" data-csv class="in"><span class="bantu">Jalankan berurutan 1 → 6; nomor 7 (temuan audit) setelah katalog diimpor. Setiap baris dicocokkan berdasarkan kunci alami, jadi impor ulang (delta-sync sebelum go-live) tidak membuat data ganda.</span></div></form>' +
+        '<div class="fld penuh"><label>Berkas CSV</label><input type="file" accept=".csv,text/csv" data-csv class="in"><span class="bantu">Jalankan berurutan 1 → 6; nomor 7–9 (temuan audit GI, K4L, pemeriksaan docking) setelah katalog diimpor. Setiap baris dicocokkan berdasarkan kunci alami, jadi impor ulang (delta-sync sebelum go-live) tidak membuat data ganda.</span></div></form>' +
         '<div class="baris bungkus"><button class="tbl" data-aksi="pindaiData">' + ikon('search') + 'Pindai (dry-run)</button><button class="tbl tbl-utama" data-aksi="imporData">' + ikon('cloud-upload') + 'Impor</button></div>' +
         '<div data-hasil-data class="mt">' + (st.dataHtml || '') + '</div></div></section></div>';
     var A = ctx.aksi, jalan = false;
@@ -184,10 +190,10 @@ Router.daftar('master', {
       if (ctx.basi()) return;
       var q = ctx.q, pk = d.meta.pk;
       var kol = d.meta.kolom.filter(function (c) { return c.tipe !== 'panjang' && !c.grup || c.k === pk || c.k === 'nama_kapal' || c.k === 'cabang_id'; }).slice(0, 5);
-      var refNama = function (c, v) { if (c.tipe.indexOf('ref:') !== 0) return v; var o = (d.refs[c.tipe.slice(4)] || []).filter(function (x) { return x.v === v; })[0]; return o ? o.t : v; };
+      var refNama = function (c, v) { if (d.kelompok && c.k === 'kelompok') return d.kelompok[v] || v; if (c.tipe.indexOf('ref:') !== 0) return v; var o = (d.refs[c.tipe.slice(4)] || []).filter(function (x) { return x.v === v; })[0]; return o ? o.t : v; };
       ctx.el.innerHTML = kepala + '<div class="kartu filter-bar mb">' + cariFilter(q.q, 'Cari ' + d.meta.judul.toLowerCase() + '…') +
         (d.meta.tanpaAktif ? '' : pilihFilter('aktif', 'Status', [['YA', 'Aktif'], ['TIDAK', 'Nonaktif']], q.aktif)) + '</div><section class="kartu"><div class="kartu-isi" data-tabel></div></section>';
-      $('[data-tombol]', ctx.el).innerHTML = '<button class="tbl" data-aksi="ekspor">' + ikon('download') + 'Ekspor</button>' + (d.boleh.tambah ? '<button class="tbl tbl-utama" data-aksi="baru">' + ikon('plus') + 'Tambah ' + esc(d.meta.judul) + '</button>' : '');
+      $('[data-tombol]', ctx.el).innerHTML = (e === 'area_lokasi' ? '<button class="tbl" data-aksi="hubungkanArea">' + ikon('list-checks') + 'Hubungkan ke item inspeksi</button>' : '') + '<button class="tbl" data-aksi="ekspor">' + ikon('download') + 'Ekspor</button>' + (d.boleh.tambah ? '<button class="tbl tbl-utama" data-aksi="baru">' + ikon('plus') + 'Tambah ' + esc(d.meta.judul) + '</button>' : '');
       var saring = function () {
         var t = (q.q || '').toLowerCase();
         return d.rows.filter(function (r) {
@@ -197,11 +203,13 @@ Router.daftar('master', {
       };
       var tabel = Tabel.pasang($('[data-tabel]', ctx.el), { id: 'master-' + e, rows: saring(), klik: function (r) { Master.form(e, r[pk], d); },
         kolom: kol.map(function (c, i) { return { k: c.k, l: c.label, f: function (r) { var v = refNama(c, r[c.k]); return i === 0 ? '<span class="sel-utama">' + esc(v) + '</span>' : c.k === 'nama_kapal' || i === 1 ? '<b>' + esc(v) + '</b>' : esc(v || '–'); } }; })
+          .concat(d.pakai ? [{ k: '_pakai', l: 'Dipakai', kls: 'angka', nilai: function (r) { var p = d.pakai[r[pk]] || {}; return (p.item || 0) + (p.temuan || 0); }, f: function (r) { var p = d.pakai[r[pk]] || {}; return (p.item || 0) + ' item · ' + (p.temuan || 0) + ' temuan'; } }] : [])
           .concat(d.meta.tanpaAktif ? [] : [{ k: 'aktif', l: 'Status', f: function (r) { return r.aktif === 'TIDAK' ? '<span class="pil p-pudar">Nonaktif</span>' : '<span class="pil p-laik">Aktif</span>'; } }]),
         kosong: Kosong.html('database', 'Belum ada data', d.boleh.tambah ? 'Tambahkan data atau impor katalog baku dari tab Impor Data.' : 'Belum ada data untuk ditampilkan.') });
       ctx.aksi.cari = debounce(function (el) { gantiQ(ctx, Object.assign({}, q, { q: el.value })); q = ctx.q; tabel.set(saring()); }, 150);
       ctx.aksi.saring = function (el) { var p = {}; p[el.name] = el.value; gantiQ(ctx, Object.assign({}, q, p)); q = ctx.q; tabel.set(saring()); };
       ctx.aksi.baru = function () { Master.form(e, '', d); };
+      ctx.aksi.hubungkanArea = function () { var r = Area.hubungkan(); r.o.saatTutup = function () { Data.hapusSemua(); segarkanHalaman(); }; };
       ctx.aksi.ekspor = function (el) {
         Ekspor.menu(el, function () {
           var rows = saring();
