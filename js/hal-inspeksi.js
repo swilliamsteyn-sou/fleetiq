@@ -390,7 +390,7 @@ var HalIns = {
             (r.inspektor || r.nama_inspektor ? '<span class="sub">' + esc([r.inspektor_nama, r.nama_inspektor].filter(Boolean).join(' · ')) + '</span>' : '');
         } },
         { k: 'jumlah_terjawab', l: 'Progres', nilai: function (r) { return r.jumlah_item ? r.jumlah_terjawab / r.jumlah_item : 0; }, f: function (r) {
-          if (r.impor) return '<span class="lencana" data-tip="Diimpor dari rekap temuan audit eksternal">' + ikon('file-up', 'ik-s') + ' Impor audit</span>';
+          if (r.impor) return '<span class="lencana" data-tip="Diimpor dari rekap temuan ' + (r.jenis_inspeksi === 'K4L' ? 'audit internal K4L' : 'audit eksternal') + '">' + ikon('file-up', 'ik-s') + ' Impor audit</span>';
           if (!r.jumlah_item) return '<span class="redup kecil">Temuan bebas</span>';
           var p = Math.min(100, Math.round(r.jumlah_terjawab / r.jumlah_item * 100)); return '<div style="min-width:110px"><div class="kecil"><b>' + p + '%</b> <span class="redup">' + r.jumlah_terjawab + '/' + r.jumlah_item + '</span></div><div class="bar ' + (p === 100 ? 'b-laik' : '') + '"><i style="width:' + p + '%"></i></div></div>';
         } },
@@ -471,7 +471,7 @@ var HalIns = {
         '<div class="baris bungkus">' + HalIns.tombolAlur(d) + '</div></div>' +
         '<div class="ins-ringkas mt" data-ringkas></div></div></section>' +
       (x.status === 'DRAFT' && /\[Dikembalikan/.test(x.catatan_umum || '') ? '<div class="kotak kotak-peringatan mb">' + ikon('rotate-ccw') + '<div><b>Dikembalikan untuk diperbaiki.</b><br>' + esc((x.catatan_umum.match(/\[Dikembalikan[^\n]*/g) || []).slice(-1)[0] || '') + '</div></div>' : '') +
-      (S.impor ? '<div class="kotak kotak-info mb">' + ikon('file-up') + '<div><b>Diimpor dari rekap temuan audit eksternal.</b> Hanya item yang punya temuan yang terisi; item lain tertulis "Tidak ada temuan di rekap". ' +
+      (S.impor ? '<div class="kotak kotak-info mb">' + ikon('file-up') + '<div><b>Diimpor dari rekap temuan ' + (x.jenis_inspeksi === 'K4L' ? 'Audit Internal K4L' : 'audit eksternal') + '.</b> ' + (x.jenis_inspeksi === 'K4L' ? 'Temuan dikelompokkan per bidang (dokumen & pengawakan, alat keselamatan, pemadam kebakaran, dan seterusnya). ' : 'Hanya item yang punya temuan yang terisi; item lain tertulis "Tidak ada temuan di rekap". ') +
         'Skor kepatuhan tidak dihitung. Tindak lanjut tiap temuan ada di menu <a href="#/temuan">Temuan &amp; Tindak Lanjut</a>.</div></div>' : '') +
       (ro && x.status === 'DRAFT' ? '<div class="kotak kotak-info mb">' + ikon('lock') + '<div>Inspeksi ini diisi oleh ' + esc(x.pelaksana_nama) + '. Anda melihat dalam mode baca.</div></div>' : '') +
       (S.urutB.length ? VoteIsi.barCari(S) : '') +                       // v2.13: cari item & saringan cepat

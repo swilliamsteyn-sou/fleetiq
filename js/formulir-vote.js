@@ -220,7 +220,7 @@ var VoteXlsx = {
   },
 
   ambilTemplat: function () {
-    var v = typeof VERSI !== 'undefined' ? VERSI : '2.13.0';
+    var v = typeof VERSI !== 'undefined' ? VERSI : '2.13.1';
     return Promise.all([fetch('./templat/' + this.NAMA + '.xlsx?v=' + v, { cache: 'no-cache' }), fetch('./templat/' + this.NAMA + '.json?v=' + v, { cache: 'no-cache' })]).then(function (r) {
       if (!r[0].ok || !r[1].ok) throw new Error('Template formulir VOTE tidak ditemukan.');
       return Promise.all([r[0].arrayBuffer(), r[1].json()]);

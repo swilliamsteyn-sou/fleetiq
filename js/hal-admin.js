@@ -49,7 +49,7 @@ var Master = {
   DATA: [['KAPAL_DETAIL', '1_kapal_detail.csv', 'Data kapal (detail)'], ['SERTIFIKAT_KAPAL', '2_sertifikat_kapal.csv', 'Sertifikat kapal'], ['KRU', '3_kru.csv', 'Kru'],
     ['PENEMPATAN_KRU', '4_penempatan_kru.csv', 'Penempatan kru'], ['SERTIFIKAT_KRU', '5_sertifikat_kru.csv', 'Sertifikat kru'], ['BUKU_PELAUT', '6_buku_pelaut.csv', 'Buku pelaut'],
     ['AKUN_BUKU_PELAUT', '6b_akun_buku_pelaut.csv', 'Akun buku pelaut online (email & username, tanpa sandi)'],
-    ['TEMUAN_AUDIT', '7_temuan_audit_gi.csv', 'Temuan audit eksternal (GI)'], ['PKL_KRU', 'pkl_kru.csv', 'PKL (opsional)'], ['SAFE_MANNING', 'safe_manning.csv', 'Safe Manning (tersedia di data/ situs)'],
+    ['TEMUAN_AUDIT', '7_temuan_audit_gi.csv', 'Temuan audit eksternal (GI)'], ['TEMUAN_K4L', '8_temuan_k4l.csv', 'Temuan audit internal (K4L)'], ['PKL_KRU', 'pkl_kru.csv', 'PKL (opsional)'], ['SAFE_MANNING', 'safe_manning.csv', 'Safe Manning (tersedia di data/ situs)'],
     ['OPS_PERJALANAN', 'ops_perjalanan.csv', 'Operasional: perjalanan (cadangan sinkron)'], ['OPS_BBM', 'ops_bbm.csv', 'Operasional: ROB / BBM (cadangan sinkron)']],
   awal: function () { return Sesi.boleh('KAPAL', 'lihat') ? 'kapal' : 'regional'; },
   /** Field formulir dari meta entitas (dipakai juga oleh tombol "Ubah data kapal"). */
@@ -107,7 +107,7 @@ var Master = {
   },
   teksHasil: function (r, dryRun) {
     return (dryRun ? 'Pindai: ' : 'Hasil: ') + '<b>' + r.tambah + '</b> baru · <b>' + r.ubah + '</b> diperbarui · ' + r.lewati + ' sama/dilewati' +
-      (r.inspeksi ? ' · <b>' + r.inspeksi + '</b> General Inspection (Arsip) ' + (dryRun ? 'akan dibuat' : 'dibuat') : '') + (r.galat.length ? ' · <span style="color:var(--brick)">' + r.galat.length + ' catatan</span>' : '');
+      (r.inspeksi ? ' · <b>' + r.inspeksi + '</b> inspeksi (Arsip) ' + (dryRun ? 'akan dibuat' : 'dibuat') : '') + (r.galat.length ? ' · <span style="color:var(--brick)">' + r.galat.length + ' catatan</span>' : '');
   },
   impor: function (ctx) {
     var bolehKat = Sesi.boleh('MASTER', 'tambah'), st = ctx.st.impor = ctx.st.impor || { kat: {}, data: {} };
