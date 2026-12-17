@@ -326,6 +326,7 @@ Router.daftar('temuan', {
       ctx.el.innerHTML = '<div class="kepala-hal"><div><h1>Temuan</h1><p>Defect list & non-conformity terpadu dari inspeksi, GI, laporan kerusakan, sea trial, docking, dan audit.</p></div><div class="baris bungkus">' +
         '<button class="tbl" data-aksi="ganda" title="Cari temuan terbuka yang tercatat lebih dari sekali">' + ikon('copy') + 'Periksa ganda</button>' +
         (Sesi.boleh('TEMUAN', 'ubah') ? '<button class="tbl" data-aksi="pilihPrioritas" title="Centang temuan terbuka yang harus diprioritaskan">' + ikon('star') + 'Pilih prioritas</button>' : '') +
+        (Sesi.boleh('TEMUAN', 'ubah') ? '<button class="tbl" data-aksi="periksaUlang" title="Berkeliling kapal per area dan tandai temuan yang masih ada / sudah diperbaiki">' + ikon('map-pinned') + 'Periksa ulang per lokasi</button>' : '<button class="tbl" data-aksi="cetakPeriksa">' + ikon('printer') + 'Daftar periksa per lokasi</button>') +
         '<button class="tbl" data-aksi="ekspor">' + ikon('download') + 'Ekspor</button>' + (d.boleh.tambah ? '<button class="tbl tbl-utama" data-aksi="baru">' + ikon('plus') + 'Laporkan Temuan</button>' : '') + '</div></div>' +
         '<div class="grid g4 kpi-grid mb">' + kpi('terbuka', 'Terbuka', 'tidak', R.terbuka) + kpi('critical', 'Critical terbuka', 'tidak', critical) + kpi('lewat', 'Lewat batas', 'syarat', R.lewat) + kpi('verifikasi', 'Menunggu verifikasi', '', R.status.PENDING_VERIFICATION || 0) + '</div>' +
         '<div class="kartu filter-bar mb">' + (Sesi.boot.kapal.length > 1 ? pilihFilter('kapal_id', 'Kapal', opsiKapal(), q.kapal_id) : '') +
@@ -337,8 +338,8 @@ Router.daftar('temuan', {
           '<label class="cek" style="align-self:end;padding-bottom:9px"><input type="checkbox" data-ubah="lewat"' + (q.lewat ? ' checked' : '') + '> Lewat batas</label>' +
           '<label class="cek" style="align-self:end;padding-bottom:9px"><input type="checkbox" data-ubah="usulDock"' + (q.dock ? ' checked' : '') + '> Usulan docking (' + hitung(d.rows, function (r) { return r.usulan_docking === 'YA' && r.terbuka; }) + ')</label>' +
           cariFilter(q.q, 'Cari uraian / komponen / ID') + '<button class="tbl tbl-kecil" data-aksi="segarkan">' + ikon('refresh-cw', 'ik-s') + 'Segarkan</button></div>' +
-        '<div class="kartu" data-tabel></div>';
-      var saring = function () {
+        '<div data-pita-area></div><div class="kartu" data-tabel></div>';
+      var saring = function (tanpaLokasi) {
         var t = (q.q || '').toLowerCase();
         return d.rows.filter(function (r) {
           if (q.kapal_id && r.kapal_id !== q.kapal_id) return false;
@@ -349,7 +350,7 @@ Router.daftar('temuan', {
           if (q.lewat && !r.lewat) return false;
           if (q.dock && r.usulan_docking !== 'YA') return false;
           if (q.prio && r.prioritas !== 'YA') return false;
-          if (q.lokasi && (q.lokasi === '-' ? !!r.kode_lokasi : r.kode_lokasi !== q.lokasi)) return false;
+          if (!tanpaLokasi && q.lokasi && (q.lokasi === '-' ? !!r.kode_lokasi : r.kode_lokasi !== q.lokasi)) return false;
           if (q.k === 'critical' && !(r.terbuka && r.klasifikasi === 'CRITICAL')) return false;
           if (q.k === 'lewat' && !r.lewat) return false;
           if (q.k === 'verifikasi' && r.status !== 'PENDING_VERIFICATION') return false;
@@ -361,12 +362,19 @@ Router.daftar('temuan', {
       var tabel = Tabel.pasang($('[data-tabel]', ctx.el), { id: 'temuan', rows: saring(), klik: function (t) { Temuan.detail(t.temuan_id); }, niat: function (t) { return ['temuan.detail', { id: t.temuan_id }]; }, kolom: Temuan.kolom().concat([{ k: 'umur', l: 'Umur', kls: 'angka', f: function (t) { return t.umur == null ? '–' : t.umur + ' h'; } }]),
         kosong: Kosong.html('circle-check', 'Tidak ada temuan', q.status === 'TERBUKA' ? 'Semua temuan sudah ditindaklanjuti. Ubah filter status untuk melihat riwayat.' : 'Ubah filter untuk melihat temuan lain.') });
       var ubahQ = function (p) { gantiQ(ctx, Object.assign({}, q, p)); q = ctx.q; if (!q.status) q.status = 'TERBUKA'; };
-      ctx.aksi.saring = function (el) { var p = {}; p[el.name] = el.value; ubahQ(p); tabel.set(saring()); };
-      ctx.aksi.lewat = function (el) { ubahQ({ lewat: el.checked ? '1' : '' }); tabel.set(saring()); };
-      ctx.aksi.prio = function (el) { ubahQ({ prio: el.checked ? '1' : '' }); tabel.set(saring()); };
+      // v2.16: pita area (jumlah per lokasi mengikuti filter lain) + sinkron dengan pilihan "Area / lokasi"
+      var pita = function () { var w = $('[data-pita-area]', ctx.el); if (w) w.innerHTML = PeriksaUlang.pita(saring(true), q.lokasi || ''); var s = $('select[name=lokasi]', ctx.el); if (s) s.value = q.lokasi || ''; };
+      var terap = function () { tabel.set(saring()); pita(); };
+      pita();
+      ctx.aksi.pitaArea = function (el) { ubahQ({ lokasi: el.getAttribute('data-v') }); terap(); };
+      ctx.aksi.periksaUlang = function () { PeriksaUlang.mulai(d.rows, q, function () { ctx.muatUlang(); }); };
+      ctx.aksi.cetakPeriksa = function (el) { PeriksaUlang.cetak(el, saring().filter(function (r) { return r.terbuka; })); };
+      ctx.aksi.saring = function (el) { var p = {}; p[el.name] = el.value; ubahQ(p); terap(); };
+      ctx.aksi.lewat = function (el) { ubahQ({ lewat: el.checked ? '1' : '' }); terap(); };
+      ctx.aksi.prio = function (el) { ubahQ({ prio: el.checked ? '1' : '' }); terap(); };
       ctx.aksi.pilihPrioritas = function () { Prioritas.pilih(saring(), function () { ctx.muatUlang(); }); };
-      ctx.aksi.usulDock = function (el) { ubahQ({ dock: el.checked ? '1' : '' }); tabel.set(saring()); };
-      ctx.aksi.cari = debounce(function (el) { ubahQ({ q: el.value }); tabel.set(saring()); }, 160);
+      ctx.aksi.usulDock = function (el) { ubahQ({ dock: el.checked ? '1' : '' }); terap(); };
+      ctx.aksi.cari = debounce(function (el) { ubahQ({ q: el.value }); terap(); }, 160);
       ctx.aksi.kpi = function (el) { var v = el.getAttribute('data-v'); ubahQ({ k: q.k === v ? '' : v, status: q.k === v ? q.status : 'TERBUKA' }); ctx.muatUlang(); };
       ctx.aksi.baru = function () { Temuan.form({ kapal_id: q.kapal_id }); };
       ctx.aksi.ganda = function () { Temuan.periksaGanda(q.kapal_id); };

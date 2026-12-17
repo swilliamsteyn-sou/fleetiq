@@ -71,7 +71,7 @@ Router.daftar('dashboard', {
     return Q(m[0], m[1]).then(function (d) {
       if (ctx.basi()) return;
       var kepala = '<div class="kepala-hal"><div><h1>' + ({ kapal: 'Detail Kapal', sertikru: 'Sertifikat & Kru', inspeksi: 'Inspeksi & Temuan', teknis: 'Teknis & Perawatan', inventaris: 'Inventaris & Peralatan', ops: 'Operasional & BBM' }[tab] || 'Ringkasan Armada') + '</h1><p>' + tanggalPanjangWIT() + ' · ' + jamWIT() + ' WIT</p></div>' +
-        (Sesi.boleh('INSPEKSI', 'tambah') ? '<button class="tbl tbl-utama" data-aksi="inspeksiBaru">' + ikon('plus') + 'Inspeksi Baru</button>' : '') + '</div>';
+        (Sesi.boleh('INSPEKSI', 'tambah') ? '<button class="tbl tbl-utama dup-hdr" data-aksi="inspeksiBaru">' + ikon('plus') + 'Inspeksi Baru</button>' : '') + '</div>';
       var h = kepala + tabDashboard(tab, ctx.q);
       if (tab === 'armada') h += Dash.armada(d, ctx);
       else if (tab === 'kapal') h += Dash.kapal(d, ctx);

@@ -33,7 +33,7 @@ var FormulirResmi = {
   _templatDok: {},
   _ambilDok: function (j) {
     if (this._templatDok[j.pdf]) return Promise.resolve(this._templatDok[j.pdf]);
-    var self = this, v = typeof VERSI !== 'undefined' ? VERSI : '2.15.0', ext = j.dok;
+    var self = this, v = typeof VERSI !== 'undefined' ? VERSI : '2.16.0', ext = j.dok;
     var nama = j.pdf === 'checklist-spm-nr301' ? 'checklist-spm-nr301' : j.pdf;
     return Promise.all([fetch('./templat/' + nama + '.' + ext + '?v=' + v, { cache: 'no-cache' }), fetch('./templat/' + nama + '.json?v=' + v, { cache: 'no-cache' })]).then(function (r) {
       if (!r[0].ok || !r[1].ok) throw new Error('Template formulir tidak ditemukan (' + nama + '.' + ext + ').');

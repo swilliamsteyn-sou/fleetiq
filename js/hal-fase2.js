@@ -716,7 +716,9 @@ var Docking = {
           (stTerbuka ? '<div class="kotak kotak-peringatan">' + ikon('triangle-alert') + '<span>' + stTerbuka + ' rekomendasi sea trial belum ditutup (masuk kriteria kelaiklautan).</span></div>' : '') + '</div></section></div>' +
         '<section class="kartu mb"><div class="kartu-kepala"><h3>' + ikon('list-checks') + 'Daftar Pekerjaan (Repair List)</h3><div class="baris">' +
           (b.ubah && terbuka ? '<button class="tbl tbl-kecil" data-aksi="dariTemuan">' + ikon('triangle-alert', 'ik-s') + 'Dari temuan (' + d.temuan_terbuka.length + ')' + (function () { var n = hitung(d.temuan_terbuka, function (t) { return t.usulan_docking; }); return n ? ' · ' + n + ' usulan' : ''; })() + '</button><button class="tbl tbl-kecil tbl-utama" data-aksi="tambahPkj">' + ikon('plus', 'ik-s') + 'Tambah</button>' : '') + '</div></div><div class="kartu-isi" data-tabel="pkj"></div></section>' +
-        '<section class="kartu"><div class="kartu-kepala"><h3>' + ikon('ship-wheel') + 'Sea Trial</h3>' + (b.tambah && ['TURUN_DOK', 'SEA_TRIAL', 'SERAH_TERIMA', 'PEMELIHARAAN'].indexOf(dk.status) >= 0 ? '<button class="tbl tbl-kecil tbl-utama" data-aksi="seaTrial">' + ikon('plus', 'ik-s') + 'Catat hasil sea trial</button>' : '') + '</div><div class="kartu-isi" data-tabel="st"></div></section>';
+        '<section class="kartu"><div class="kartu-kepala"><h3>' + ikon('ship-wheel') + 'Sea Trial</h3>' + (b.tambah && SeaTrial.bolehStatus(dk.status) ? '<button class="tbl tbl-kecil tbl-utama" data-aksi="seaTrial">' + ikon('plus', 'ik-s') + 'Isi data sea trial</button>' : '') + '</div><div class="kartu-isi">' +
+          ((d.sea_trial_data || []).length ? SeaTrial.daftarHtml(d) + '<h4 class="mt">Rincian hasil uji</h4>' : (b.tambah && SeaTrial.bolehStatus(dk.status) ? '<p class="redup kecil" style="margin-top:0">Catat data pelaksanaan, kondisi mesin per beban, dan ' + (d.item_st_jumlah || 25) + ' item uji fungsi standar (kemudi, jangkar, listrik darurat, navigasi, keselamatan). Bisa diisi bertahap.</p>' : '')) +
+          '<div data-tabel="st"></div></div></section>';
       Berkas.pasang(ctx.el);
       Tabel.pasang($('[data-tabel=pkj]', ctx.el), { id: 'dckPkj', rows: d.pekerjaan, klik: b.ubah && terbuka ? function (p) { Docking.formPekerjaan(dk, p, d); } : null,
         kosong: Kosong.html('list-checks', 'Belum ada pekerjaan', 'Tambahkan pekerjaan atau ambil dari temuan terbuka kapal ini.'), kolom: [
@@ -728,7 +730,8 @@ var Docking = {
       Tabel.pasang($('[data-tabel=st]', ctx.el), { id: 'dckSt', rows: d.sea_trial, klik: function (s) { if (s.status_rekomendasi === 'TERBUKA' && b.ubah) Docking.tutupRekomendasi(s); else if (s.temuan_id) Temuan.detail(s.temuan_id); },
         kosong: Kosong.html('ship-wheel', 'Belum ada hasil sea trial', 'Catat hasil sea trial setelah kapal turun dok.'), kolom: [
           { k: 'tanggal', l: 'Tanggal', f: function (s) { return '<span class="nowrap">' + tgl(s.tanggal) + '</span>'; } },
-          { k: 'item_uji', l: 'Item uji', f: function (s) { return '<span class="sel-utama">' + esc(s.item_uji) + '</span>' + (s.catatan ? '<span class="sub potong-2">' + esc(s.catatan) + '</span>' : ''); } },
+          { k: 'item_uji', l: 'Item uji', f: function (s) { return '<span class="sel-utama">' + (s.kode_item ? '<span class="lencana">' + esc(s.kode_item) + '</span> ' : '') + esc(s.item_uji) + '</span>' + (s.catatan ? '<span class="sub potong-2">' + esc(s.catatan) + '</span>' : ''); } },
+          { k: 'nilai', l: 'Nilai', f: function (s) { return s.nilai ? '<span class="nowrap mono">' + esc(s.nilai + (s.satuan ? ' ' + s.satuan : '')) + '</span>' + (s.kriteria ? '<span class="sub">' + esc(s.kriteria) + '</span>' : '') : '<span class="redup">–</span>'; } },
           { k: 'hasil', l: 'Hasil', f: function (s) { return pil('hasil_st', s.hasil); } },
           { k: 'rekomendasi', l: 'Rekomendasi', f: function (s) { return s.rekomendasi ? esc(s.rekomendasi) + '<span class="sub">' + (s.status_rekomendasi === 'TERBUKA' ? '<b style="color:var(--brick)">Terbuka</b>' : 'Selesai') + '</span>' : '<span class="redup">–</span>'; } },
           { k: 'temuan_id', l: 'Temuan', f: function (s) { return F2.temuanLink(s.temuan_id, s.temuan_klasifikasi); } }] });
@@ -736,11 +739,13 @@ var Docking = {
       ctx.aksi.ubah = function () { Docking.form({ id: dk.docking_id, data: dk }); };
       ctx.aksi.tambahPkj = function () { Docking.formPekerjaan(dk, {}, d); };
       ctx.aksi.dariTemuan = function () { Docking.dariTemuan(dk, d); };
-      ctx.aksi.seaTrial = function () { Docking.seaTrial(dk, d); };
+      ctx.aksi.seaTrial = function () { SeaTrial.form(dk); };
+      ctx.aksi.stLanjut = function (el) { SeaTrial.form(dk, el.getAttribute('data-id')); };
+      ctx.aksi.stLaporan = function (el) { SeaTrial.laporan(el, d, el.getAttribute('data-id')); };
       ctx.aksi.ekspor = function (el) { Ekspor.menu(el, function () { return { judul: 'Docking ' + dk.nama_kapal, sub: dk.docking_id + ' · ' + (LABEL.jenis_dck[dk.jenis] || dk.jenis), nama: dk.docking_id, meta: [['Status', LABEL.docking[dk.status]], ['Progres', persen(dk.progres_persen)]],
         bagian: [{ judul: 'Data docking', kv: dl.map(function (x) { return [x[0], x[1].replace(/<[^>]+>/g, '')]; }) },
           { judul: 'Daftar pekerjaan', tabel: { kepala: ['Kategori', 'Pekerjaan', 'Tambahan', 'Temuan', 'Progres', 'Status'], baris: d.pekerjaan.map(function (p) { return [d.kategori[p.kategori] || p.kategori, p.uraian, p.tambahan, p.temuan_id, (p.status === 'SELESAI' ? 100 : p.progres_persen || 0) + '%', LABEL.pekerjaan[p.status] || p.status]; }) } },
-          { judul: 'Sea trial', tabel: { kepala: ['Tanggal', 'Item uji', 'Hasil', 'Rekomendasi', 'Status', 'Temuan'], baris: d.sea_trial.map(function (s) { return [s.tanggal, s.item_uji, LABEL.hasil_st[s.hasil] || s.hasil, s.rekomendasi, s.status_rekomendasi, s.temuan_id]; }) } }] }; }, { modul: 'DOCKING', ref: dk.docking_id }); };
+          { judul: 'Sea trial', tabel: { kepala: ['Tanggal', 'Kode', 'Item uji', 'Nilai', 'Hasil', 'Rekomendasi', 'Status', 'Temuan'], baris: d.sea_trial.map(function (s) { return [s.tanggal, s.kode_item || '', s.item_uji, s.nilai ? s.nilai + (s.satuan ? ' ' + s.satuan : '') : '', LABEL.hasil_st[s.hasil] || s.hasil, s.rekomendasi, s.status_rekomendasi, s.temuan_id]; }) } }] }; }, { modul: 'DOCKING', ref: dk.docking_id }); };
     });
   }
 };

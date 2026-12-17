@@ -2,7 +2,7 @@
  * Aturan: halaman tidak pernah memanggil fetch langsung, hanya Q() (baca) dan T() (tulis). */
 'use strict';
 var CFG = window.CONFIG || {};
-var VERSI = '2.15.0';
+var VERSI = '2.16.0';
 var ZONA = 'Asia/Jayapura';
 
 /* ======================= Utilitas ======================= */
@@ -110,7 +110,7 @@ var LABEL = {
   jenis_dck: { ANNUAL: 'Docking Tahunan', INTERMEDIATE: 'Intermediate Survey', SPECIAL: 'Special Survey', DARURAT: 'Docking Darurat / Perbaikan' },
   kategori_pkd: { LAMBUNG: 'Lambung & Konstruksi', MESIN: 'Mesin Induk & Bantu', PROPULSI: 'Propeller & Poros', LISTRIK: 'Kelistrikan', KESELAMATAN: 'Alat Keselamatan', AKOMODASI: 'Akomodasi', LAINNYA: 'Lainnya' },
   pekerjaan: { BELUM: 'Belum', PROSES: 'Proses', SELESAI: 'Selesai', DITUNDA: 'Ditunda' },
-  hasil_st: { BAIK: 'Baik', CATATAN: 'Baik dengan catatan', GAGAL: 'Tidak memenuhi' },
+  hasil_st: { BAIK: 'Baik', CATATAN: 'Baik dengan catatan', GAGAL: 'Tidak memenuhi', NA: 'Tidak diuji / tidak ada' },
   sm: { OK: 'Memenuhi', KURANG: 'Kurang orang', IJAZAH: 'Ijazah kurang' }
 };
 var KELAS_PIL = {
@@ -129,7 +129,7 @@ var KELAS_PIL = {
   rencana: { RENCANA: 'p-biru', SELESAI: 'p-laik', TUNDA: 'p-syarat', BATAL: 'p-pudar' },
   docking: { RENCANA: 'p-abu', NAIK_DOK: 'p-tidak', TURUN_DOK: 'p-syarat', SEA_TRIAL: 'p-syarat', SERAH_TERIMA: 'p-biru', PEMELIHARAAN: 'p-biru', SELESAI: 'p-laik', BATAL: 'p-pudar' },
   pekerjaan: { BELUM: 'p-abu', PROSES: 'p-syarat', SELESAI: 'p-laik', DITUNDA: 'p-pudar' },
-  hasil_st: { BAIK: 'p-laik', CATATAN: 'p-syarat', GAGAL: 'p-tidak' },
+  hasil_st: { BAIK: 'p-laik', CATATAN: 'p-syarat', GAGAL: 'p-tidak', NA: 'p-pudar' },
   sm: { OK: 'p-laik', KURANG: 'p-tidak', IJAZAH: 'p-syarat' }
 };
 function pil(jenis, v, teks) { if (kosong(v)) return '<span class="redup">–</span>'; return '<span class="pil ' + ((KELAS_PIL[jenis] || {})[v] || 'p-abu') + '">' + esc(teks || (LABEL[jenis] || {})[v] || v) + '</span>'; }

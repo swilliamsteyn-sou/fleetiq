@@ -42,7 +42,7 @@ var Admin = {
 /* ============================ MASTER DATA ============================ */
 var Master = {
   ENT: [['kapal', 'Kapal', 'ship'], ['regional', 'Regional', 'map-pin'], ['cabang', 'Cabang', 'building-2'], ['pelabuhan', 'Pelabuhan', 'anchor'], ['jabatan', 'Jabatan', 'users'],
-    ['katalog_kapal', 'Katalog Sertifikat Kapal', 'badge-check'], ['katalog_kru', 'Katalog Sertifikat Kru', 'book-user'], ['regulasi', 'Regulasi', 'book-open'], ['katalog_inventaris', 'Katalog Inventaris', 'package'], ['area_lokasi', 'Area / Lokasi', 'map-pinned'], ['impor', 'Impor Data', 'file-up']],
+    ['katalog_kapal', 'Katalog Sertifikat Kapal', 'badge-check'], ['katalog_kru', 'Katalog Sertifikat Kru', 'book-user'], ['regulasi', 'Regulasi', 'book-open'], ['katalog_inventaris', 'Katalog Inventaris', 'package'], ['area_lokasi', 'Area / Lokasi', 'map-pinned'], ['item_sea_trial', 'Item Sea Trial', 'ship-wheel'], ['impor', 'Impor Data', 'file-up']],
   KATALOG: [['REGULASI', 'regulasi.csv', 'Regulasi'], ['PILAR', 'pilar_kelaiklautan.csv', 'Pilar kelaiklautan'], ['JABATAN', 'jabatan.csv', 'Jabatan & urutan sijil'],
     ['KAPAL', 'kapal_id.csv', 'Kapal (kode baku VSL-XXX)'], ['KATALOG_SERTIFIKAT_KAPAL', 'katalog_sertifikat_kapal.csv', 'Katalog sertifikat kapal'],
     ['KATALOG_SERTIFIKAT_KRU', 'katalog_sertifikat_kru.csv', 'Katalog sertifikat kru'], ['ITEM_CHECKLIST', 'checklist_item_master.csv', 'Item checklist KDK, SPM, VOTE, GI'], ['KATALOG_INVENTARIS', 'katalog_inventaris.csv', 'Katalog inventaris & peralatan']],

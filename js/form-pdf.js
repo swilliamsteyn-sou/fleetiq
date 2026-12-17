@@ -151,7 +151,7 @@ var FormPdf = {
   _cache: {},
   ambil: function (nama) {
     if (this._cache[nama]) return Promise.resolve(this._cache[nama]);
-    var self = this, v = typeof VERSI !== 'undefined' ? VERSI : '2.15.0';
+    var self = this, v = typeof VERSI !== 'undefined' ? VERSI : '2.16.0';
     return Promise.all([fetch('./templat/' + nama + '.pdf?v=' + v, { cache: 'no-cache' }), fetch('./templat/' + nama + '.json?v=' + v, { cache: 'no-cache' })]).then(function (r) {
       if (!r[0].ok || !r[1].ok) throw new Error('Berkas PDF dasar formulir tidak ditemukan (' + nama + ').');
       return Promise.all([r[0].arrayBuffer(), r[1].json()]);
